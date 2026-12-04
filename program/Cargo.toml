@@ -1,0 +1,26 @@
+[package]
+name = "pulse_pm"
+version = "0.1.0"
+edition = "2021"
+description = "PulsePM — Perp-Calibrated Dynamic pm-AMM + 5x Leveraged Prediction Perps on Solana"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+no-entrypoint = []
+
+[dependencies]
+borsh = { version = "1.5.5", features = ["derive"] }
+solana-program = "2.2.1"
+
+[dev-dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+opt-level = 3
+strip = true

@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Rust / Solana SBF build outputs
+program/target/
+target/
+**/*.rs.bk
+
+# TypeScript / Vite build outputs
+sdk/dist/
+keeper/dist/
+app/dist/
+*.tsbuildinfo
+
+# Secrets, environment files & Solana keypairs (NEVER commit!)
+.env
+.env.*
+*keypair*.json
+*deployer*.json
+*.pem
+*.key
+id.json
+
+# Logs, caches & OS artifacts
+*.log
+npm-debug.log*
+.DS_Store
+.vscode/
+.idea/
+tmp/
+test-ledger/

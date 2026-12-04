@@ -1,0 +1,48 @@
+{
+  "project": "PulsePM",
+  "cluster": "devnet",
+  "rpc_url": "https://api.devnet.solana.com",
+  "status": "awaiting_devnet_sol_airdrop",
+  "program_id": "24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur",
+  "deployer_pubkey": "7ouQNZxVsktdw43UoPdaoafnMAkeEyxuBcHhcHGKCHgv",
+  "so_path": "program/target/deploy/pulse_pm.so",
+  "so_sha256": "9dd0ffabe439dbd6723607655fe5e7589c807f74806141d40b97cc508ca0a5e1",
+  "so_bytes": 209176,
+  "rent_exempt_sol_approx": 0.52,
+  "min_deployer_sol_recommended": 0.8,
+  "airdrop_note": "Public Devnet RPC airdrop returned HTTP 429 rate-limit. Fund deployer_pubkey via https://faucet.solana.com/ (~1.5 Devnet SOL), then run ./scripts/deploy_devnet.sh.",
+  "measured_sbf_cu": {
+    "InitConfig": 5322,
+    "CrankFundingAndOracle": 6041,
+    "InitAndFaucet": 16387,
+    "OpenPerp_5xLong": 32836,
+    "SwapSpot_SellYES_ClosedForm": 34572,
+    "CreateMarket_min": 55907,
+    "CreateMarket_max": 65976,
+    "SwapSpot_BuyYES_NewtonQ40": 59892
+  },
+  "verified_account_sizes": {
+    "ProtocolConfig": { "bytes": 66, "tag": "PPMCFG01" },
+    "UserAccount": { "bytes": 73, "tag": "PPMUSR01" },
+    "Market": { "bytes": 355, "tag": "PPMMKT01" },
+    "SpotPosition": { "bytes": 97, "tag": "PPMSPT01" },
+    "PerpPosition": { "bytes": 123, "tag": "PPMPRP01" }
+  },
+  "live_spot_usd_dec4": {
+    "SOL": 62.545,
+    "BTC": 49259.15,
+    "ETH": 1539.845
+  },
+  "local_agave_e2e_verified": {
+    "validator": "solana-test-validator (Agave SBF)",
+    "rust_tests": "7/7 PASS",
+    "sdk_tests": "21/21 PASS",
+    "keeper_e2e": "markets=3, cranks=3, perps=1, feeds=[jupiter, binance, coinbase]"
+  },
+  "commands": {
+    "one_command_deploy": "./scripts/deploy_devnet.sh",
+    "deploy_only": "solana program deploy --url https://api.devnet.solana.com --keypair /tmp/pulsepm_devnet_deployer.json --program-id /tmp/pulsepm_program_keypair.json program/target/deploy/pulse_pm.so",
+    "seed_and_smoke": "RPC_URL=https://api.devnet.solana.com PROGRAM_ID=24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur KEYPAIR_PATH=/tmp/pulsepm_devnet_deployer.json node program/scripts/seed_and_smoke.mjs",
+    "keeper_once": "node keeper/dist/index.js --once --rpc https://api.devnet.solana.com --program 24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur --keypair /tmp/pulsepm_devnet_deployer.json"
+  }
+}
