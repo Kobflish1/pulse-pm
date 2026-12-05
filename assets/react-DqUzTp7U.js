@@ -1,4 +1,4 @@
-import{r as yc}from"./wallets-Beu93DU7.js";var hi={exports:{}},ve={},yi={exports:{}},gi={};/**
+import{r as yc}from"./wallets-DSFfBHqd.js";var hi={exports:{}},ve={},yi={exports:{}},gi={};/**
  * @license React
  * scheduler.production.min.js
  *
