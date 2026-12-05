@@ -1,0 +1,10 @@
+name = "pulsepm-actions"
+main = "dist/handler.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+PULSEPM_PROGRAM_ID = "24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur"
+PULSEPM_RPC_URL = "https://solana-devnet.gateway.tatum.io"
+PULSEPM_BLINK_ICON_URL = "https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/So11111111111111111111111111111111111111112/logo.png"

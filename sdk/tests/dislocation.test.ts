@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  JUPITER_PERPS_URL,
+  buildDeltaHedgeTicket,
   computeBlackScholesDigital,
   computeDislocationSignal,
   computeRealizedVolatility,
@@ -8,7 +10,7 @@ import {
   normalCdf,
 } from '../dist/index.js';
 
-test('Black-Scholes Digital Call probability Phi(d2) & analytical Delta match finite difference', () => {
+test('Black-Scholes Digital Call probability Phi(d2), analytical Delta & Gamma match finite differences', () => {
   const spot = 63.17;
   const strike = 70.0;
   const tauYears = 14 / 365;
@@ -16,19 +18,26 @@ test('Black-Scholes Digital Call probability Phi(d2) & analytical Delta match fi
   const driftRate = 0.11;
 
   const bs = computeBlackScholesDigital({ spot, strike, tauYears, volatility, driftRate });
-  assert.ok(bs.fairProb > 0.05 && bs.fairProb < 0.5, `OTM call prob should be in (0.05, 0.5), got ${bs.fairProb}`);
+  assert.ok(bs.fairProb > 0.05 && bs.fairProb < 0.5);
 
-  // Finite-difference derivative check: d(Phi(d2))/dS === phi(d2) / (S * sigma * sqrt(tau))
   const eps = 0.01;
   const up = computeBlackScholesDigital({ spot: spot + eps, strike, tauYears, volatility, driftRate });
   const dn = computeBlackScholesDigital({ spot: spot - eps, strike, tauYears, volatility, driftRate });
+
   const numericDelta = (up.fairProb - dn.fairProb) / (2 * eps);
   assert.ok(
     Math.abs(bs.digitalDelta - numericDelta) < 1e-4,
     `Analytical delta ${bs.digitalDelta} != numeric delta ${numericDelta}`,
   );
 
-  // ATM identity: ln(1) = 0 => d2 = (r - 0.5*sigma^2)*tau / (sigma*sqrt(tau))
+  // Finite-difference check for exact digital gamma: d(Delta_BS)/dS === -phi(d2)*d1 / (S^2 * sigma^2 * tau)
+  const numericGamma = (up.digitalDelta - dn.digitalDelta) / (2 * eps);
+  assert.ok(
+    Math.abs(bs.digitalGamma - numericGamma) < 1e-5,
+    `Analytical gamma ${bs.digitalGamma} != numeric gamma ${numericGamma}`,
+  );
+
+  // ATM identity
   const atm = computeBlackScholesDigital({
     spot: 100,
     strike: 100,
@@ -46,8 +55,7 @@ test('Black-Scholes Digital Call probability Phi(d2) & analytical Delta match fi
   assert.ok(deepOtm.fairProb <= 0.01);
 });
 
-test('Dislocation engine produces accurate BUY YES / BUY NO / FAIR signals & Jupiter Perps hedge', () => {
-  // Fair prob ~ 0.36; AMM mispriced low at 0.28 => +800 bps BUY YES => SHORT PERP hedge
+test('Dislocation engine produces accurate BUY YES / BUY NO / FAIR signals & fee-adjusted breakeven edge', () => {
   const buyYesSig = computeDislocationSignal({
     spot: 65,
     strike: 70,
@@ -61,10 +69,12 @@ test('Dislocation engine produces accurate BUY YES / BUY NO / FAIR signals & Jup
   assert.equal(buyYesSig.signal, 'BUY YES');
   assert.equal(buyYesSig.jupPerpHedgeSide, 'SHORT PERP');
   assert.ok(buyYesSig.basisEdgeBps > 50);
-  assert.ok(buyYesSig.jupPerpHedgeUnits > 0);
+  assert.ok(buyYesSig.totalFeeCostBps >= 20);
+  assert.ok(buyYesSig.breakevenEdgeBps >= 50);
+  assert.equal(buyYesSig.isProfitableAfterFees, true);
+  assert.ok(buyYesSig.netEdgeAfterFeesBps > 0);
   assert.ok(Math.abs(buyYesSig.jupPerpHedgeNotionalUsd - buyYesSig.jupPerpHedgeUnits * 65) < 1e-6);
 
-  // AMM mispriced high at 0.80 => negative edge => BUY NO => LONG PERP hedge
   const buyNoSig = computeDislocationSignal({
     spot: 65,
     strike: 70,
@@ -77,9 +87,8 @@ test('Dislocation engine produces accurate BUY YES / BUY NO / FAIR signals & Jup
   });
   assert.equal(buyNoSig.signal, 'BUY NO');
   assert.equal(buyNoSig.jupPerpHedgeSide, 'LONG PERP');
-  assert.ok(buyNoSig.basisEdgeBps < -50);
+  assert.equal(buyNoSig.isProfitableAfterFees, true);
 
-  // Fair within threshold
   const fairSig = computeDislocationSignal({
     spot: 65,
     strike: 70,
@@ -91,17 +100,46 @@ test('Dislocation engine produces accurate BUY YES / BUY NO / FAIR signals & Jup
   });
   assert.equal(fairSig.signal, 'FAIR');
   assert.equal(fairSig.jupPerpHedgeSide, 'NEUTRAL');
+  assert.equal(fairSig.isProfitableAfterFees, false);
+});
+
+test('buildDeltaHedgeTicket generates honest actionable Jupiter Perps Δ-hedge ticket & copyable text', () => {
+  const analysis = computeDislocationSignal({
+    spot: 162,
+    strike: 165,
+    tauYears: 10 / 365,
+    volatility: 0.85,
+    fundingApr: 0.12,
+    ammProb: 0.3,
+    positionNotionalUsd: 500,
+  });
+  const ticket = buildDeltaHedgeTicket({
+    asset: 'SOL',
+    analysis,
+    binaryNotionalUsd: 500,
+    jupLeverageX: 5,
+  });
+
+  assert.equal(ticket.asset, 'SOL');
+  assert.equal(ticket.pulseLeg.action, 'BUY YES');
+  assert.equal(ticket.pulseLeg.isActionable, true);
+  assert.equal(ticket.jupiterLeg.side, 'SHORT');
+  assert.equal(ticket.jupiterLeg.jupiterPerpsUrl, JUPITER_PERPS_URL);
+  assert.ok(ticket.jupiterLeg.sizeUnits > 0);
+  assert.ok(Math.abs(ticket.jupiterLeg.suggestedCollateralUsd * 5 - ticket.jupiterLeg.notionalUsd) < 1e-6);
+  assert.ok(ticket.copyableTicketText.includes('PulsePM v2 Δ-Hedge Ticket'));
+  assert.ok(ticket.copyableTicketText.includes(JUPITER_PERPS_URL));
+  assert.ok(ticket.honestyNotice.includes('without cross-cluster CPI'));
 });
 
 test('Realized volatility calculator computes exact annualized log-return stdev', () => {
-  // Alternating +2% / -2% daily log returns -> stdev ~= 0.02 * sqrt(n/(n-1)) * sqrt(365)
   const closes = [100];
   for (let i = 0; i < 14; i++) {
     const r = i % 2 === 0 ? 0.02 : -0.02;
     closes.push(closes[closes.length - 1] * Math.exp(r));
   }
   const vol = computeRealizedVolatility(closes, 14);
-  assert.ok(vol > 0.35 && vol < 0.45, `Expected ~39.6% annualized vol, got ${(vol * 100).toFixed(2)}%`);
+  assert.ok(vol > 0.35 && vol < 0.45);
 });
 
 test('Live mainnet Jupiter Perps + Binance Perps + Coinbase feed integration', async (t) => {
@@ -117,6 +155,6 @@ test('Live mainnet Jupiter Perps + Binance Perps + Coinbase feed integration', a
       f.sourcesOnline.length >= 2,
       `${sym} expected >= 2 live sources online, got ${f.sourcesOnline.join(',')}`,
     );
-    assert.ok(f.realizedVol >= 0.15 && f.realizedVol <= 2.5, `${sym} vol out of bounds: ${f.realizedVol}`);
+    assert.ok(f.realizedVol >= 0.15 && f.realizedVol <= 2.5);
   }
 });

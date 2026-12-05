@@ -3,11 +3,11 @@ use solana_program::{account_info::AccountInfo, program_error::ProgramError, pub
 
 use crate::error::PulseError;
 
-pub const TAG_CONFIG: [u8; 8] = *b"PPMCFG01";
-pub const TAG_USER: [u8; 8] = *b"PPMUSR01";
-pub const TAG_MARKET: [u8; 8] = *b"PPMMKT01";
-pub const TAG_SPOT: [u8; 8] = *b"PPMSPT01";
-pub const TAG_PERP: [u8; 8] = *b"PPMPRP01";
+pub const TAG_CONFIG: [u8; 8] = *b"PPMCFG02";
+pub const TAG_USER: [u8; 8] = *b"PPMUSR02";
+pub const TAG_MARKET: [u8; 8] = *b"PPMMKT02";
+pub const TAG_SPOT: [u8; 8] = *b"PPMSPT02";
+pub const TAG_PERP: [u8; 8] = *b"PPMPRP02";
 
 pub const SEED_CONFIG: &[u8] = b"config";
 pub const SEED_USER: &[u8] = b"user";
@@ -27,32 +27,50 @@ pub const DIR_SHORT_YES: u8 = 1;
 
 /// Initial Devnet protocol insurance & perp counterparty reserve: 100,000 Test-USDC.
 pub const INITIAL_INSURANCE_RESERVE_E6: u64 = 100_000_000_000;
+/// Default ADL threshold when 0 passed to InitConfig: 20,000 Test-USDC (20% of initial insurance).
+pub const DEFAULT_ADL_THRESHOLD_USDC: u64 = 20_000_000_000;
+/// Default insurance penalty on partial liquidation: 100 bps (1.00%).
+pub const DEFAULT_LIQ_INS_PENALTY_BPS: u16 = 100;
+/// Default post-partial-liquidation target margin ratio: 1,200 bps (12.00%).
+pub const DEFAULT_TARGET_PARTIAL_MARGIN_BPS: u16 = 1_200;
+/// Default global net perp OI cap as bps of insurance vault: 5,000 bps (50.00%).
+pub const DEFAULT_MAX_SKEW_INS_BPS: u16 = 5_000;
+/// Admin emergency fallback grace window on Pyth-backed markets: 24 hours post-expiry.
+pub const EMERGENCY_GRACE_SECS: i64 = 86_400;
 /// Maximum Test-USDC minted per InitAndFaucet call: 10,000 Test-USDC.
 pub const MAX_FAUCET_PER_CALL_E6: u64 = 10_000_000_000;
 /// Minimum initial L_0 when creating a market: 10 Test-USDC.
 pub const MIN_INITIAL_L0_E6: u64 = 10_000_000;
 /// Minimum residual active liquidity while market is open: 0.10 USDC.
 pub const MIN_ACTIVE_L_E6: u64 = 100_000;
-/// Minimum collateral for a perp open/modify: 1.00 USDC.
+/// Minimum collateral for a perp open/modify/residual: 1.00 USDC.
 pub const MIN_PERP_COLLATERAL_E6: u64 = 1_000_000;
 
-/// ProtocolConfig — 66 bytes fixed Borsh layout.
+/// ProtocolConfig — 105 bytes fixed Borsh layout (`PPMCFG02`).
 #[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq, Eq)]
 pub struct ProtocolConfig {
     pub tag: [u8; 8],
     pub admin: [u8; 32],
     pub market_count: u64,
     pub insurance_vault_usdc: u64,
+    pub total_locked_perp_collateral_e6: u64,
+    pub bad_debt_e6: u64,
+    pub adl_threshold_usdc: u64,
+    pub global_net_perp_oi_e6: u64,
     pub swap_fee_bps: u16,
     pub perp_fee_bps: u16,
     pub max_leverage_x: u8,
     pub maintenance_margin_bps: u16,
     pub liquidation_bounty_bps: u16,
+    pub liq_ins_penalty_bps: u16,
+    pub target_partial_margin_bps: u16,
+    pub max_skew_ins_bps: u16,
+    pub paused: u8,
     pub bump: u8,
 }
 
 impl ProtocolConfig {
-    pub const LEN: usize = 8 + 32 + 8 + 8 + 2 + 2 + 1 + 2 + 2 + 1; // 66
+    pub const LEN: usize = 8 + 32 + (6 * 8) + (7 * 2) + 3; // 105
 
     pub fn pda(program_id: &Pubkey) -> (Pubkey, u8) {
         Pubkey::find_program_address(&[SEED_CONFIG], program_id)
@@ -82,7 +100,7 @@ impl ProtocolConfig {
     }
 }
 
-/// UserAccount — 73 bytes fixed Borsh layout.
+/// UserAccount — 81 bytes fixed Borsh layout (`PPMUSR02`).
 #[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq, Eq)]
 pub struct UserAccount {
     pub tag: [u8; 8],
@@ -91,11 +109,12 @@ pub struct UserAccount {
     pub total_faucet_claimed: u64,
     pub total_trades: u64,
     pub total_liquidations: u64,
+    pub total_adl_events: u64,
     pub bump: u8,
 }
 
 impl UserAccount {
-    pub const LEN: usize = 8 + 32 + 8 + 8 + 8 + 8 + 1; // 73
+    pub const LEN: usize = 8 + 32 + (5 * 8) + 1; // 81
 
     pub fn pda(program_id: &Pubkey, user: &Pubkey) -> (Pubkey, u8) {
         Pubkey::find_program_address(&[SEED_USER, user.as_ref()], program_id)
@@ -126,7 +145,7 @@ impl UserAccount {
     }
 }
 
-/// Market — 355 bytes fixed Borsh layout.
+/// Market — 475 bytes fixed Borsh layout (`PPMMKT02`).
 #[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Market {
     pub tag: [u8; 8],
@@ -158,6 +177,21 @@ pub struct Market {
     pub oracle_spot_e6: u64,
     pub oracle_fair_prob_e9: u64,
     pub oracle_updated_ts: i64,
+    // v2 fields (120 bytes):
+    pub pyth_feed_id: [u8; 32],
+    pub ewma_mark_prob_e9: u64,
+    pub last_mark_ts: i64,
+    pub ewma_half_life_secs: u32,
+    pub max_mark_vel_e9_per_sec: u32,
+    pub acc_sheltered_per_lp_q40: u128,
+    pub total_swaps: u32,
+    pub total_perp_trades: u32,
+    pub last_trade_ts: i64,
+    pub settled_pyth_conf_e6: u64,
+    pub settled_pyth_slot: u64,
+    pub unresolved_losing_oi_e6: u64,
+    pub settlement_bounty_e6: u64,
+    // tail fields (offsets 473 and 474):
     pub status: u8,
     pub bump: u8,
 }
@@ -192,8 +226,21 @@ impl Market {
         + 8                    // oracle_spot_e6
         + 8                    // oracle_fair_prob_e9
         + 8                    // oracle_updated_ts
+        + 32                   // pyth_feed_id
+        + 8                    // ewma_mark_prob_e9
+        + 8                    // last_mark_ts
+        + 4                    // ewma_half_life_secs
+        + 4                    // max_mark_vel_e9_per_sec
+        + 16                   // acc_sheltered_per_lp_q40
+        + 4                    // total_swaps
+        + 4                    // total_perp_trades
+        + 8                    // last_trade_ts
+        + 8                    // settled_pyth_conf_e6
+        + 8                    // settled_pyth_slot
+        + 8                    // unresolved_losing_oi_e6
+        + 8                    // settlement_bounty_e6
         + 1                    // status
-        + 1; // bump = 355
+        + 1; // bump = 475
 
     pub fn pda(program_id: &Pubkey, market_id: u64) -> (Pubkey, u8) {
         Pubkey::find_program_address(&[SEED_MARKET, &market_id.to_le_bytes()], program_id)
@@ -204,8 +251,11 @@ impl Market {
         let data = account.try_borrow_data()?;
         let m = Self::try_from_slice(&data[..Self::LEN])
             .map_err(|_| PulseError::InvalidAccountTag)?;
-        let (expected, expected_bump) = Self::pda(program_id, m.market_id);
-        if account.key != &expected || m.bump != expected_bump {
+        let id_bytes = m.market_id.to_le_bytes();
+        let expected =
+            Pubkey::create_program_address(&[SEED_MARKET, &id_bytes, &[m.bump]], program_id)
+                .map_err(|_| PulseError::InvalidPda)?;
+        if account.key != &expected {
             return Err(PulseError::InvalidPda.into());
         }
         Ok(m)
@@ -222,7 +272,7 @@ impl Market {
     }
 }
 
-/// SpotPosition — 97 bytes fixed Borsh layout.
+/// SpotPosition — 105 bytes fixed Borsh layout (`PPMSPT02`).
 #[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq, Eq)]
 pub struct SpotPosition {
     pub tag: [u8; 8],
@@ -231,11 +281,12 @@ pub struct SpotPosition {
     pub yes_shares_e6: u64,
     pub no_shares_e6: u64,
     pub lp_shares: u64,
+    pub sheltered_debt_e6: u64,
     pub bump: u8,
 }
 
 impl SpotPosition {
-    pub const LEN: usize = 8 + 32 + 32 + 8 + 8 + 8 + 1; // 97
+    pub const LEN: usize = 8 + 32 + 32 + (4 * 8) + 1; // 105
 
     pub fn pda(program_id: &Pubkey, market: &Pubkey, user: &Pubkey) -> (Pubkey, u8) {
         Pubkey::find_program_address(&[SEED_SPOT, market.as_ref(), user.as_ref()], program_id)
@@ -244,8 +295,17 @@ impl SpotPosition {
     pub fn load(account: &AccountInfo, program_id: &Pubkey) -> Result<Self, ProgramError> {
         check_initialized_account(account, program_id, Self::LEN, &TAG_SPOT)?;
         let data = account.try_borrow_data()?;
-        Self::try_from_slice(&data[..Self::LEN])
-            .map_err(|_| PulseError::InvalidAccountTag.into())
+        let s = Self::try_from_slice(&data[..Self::LEN])
+            .map_err(|_| PulseError::InvalidAccountTag)?;
+        let expected = Pubkey::create_program_address(
+            &[SEED_SPOT, &s.market, &s.owner, &[s.bump]],
+            program_id,
+        )
+        .map_err(|_| PulseError::InvalidPda)?;
+        if account.key != &expected {
+            return Err(PulseError::InvalidPda.into());
+        }
+        Ok(s)
     }
 
     pub fn save(&self, account: &AccountInfo) -> Result<(), ProgramError> {
@@ -259,7 +319,7 @@ impl SpotPosition {
     }
 }
 
-/// PerpPosition — 123 bytes fixed Borsh layout.
+/// PerpPosition — 139 bytes fixed Borsh layout (`PPMPRP02`).
 #[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq, Eq)]
 pub struct PerpPosition {
     pub tag: [u8; 8],
@@ -272,11 +332,14 @@ pub struct PerpPosition {
     pub collateral_e6: u64,
     pub entry_cum_funding_e9: i128,
     pub opened_ts: i64,
+    pub realized_pnl_e6: i64,
+    pub partial_liq_count: u32,
+    pub adl_count: u32,
     pub bump: u8,
 }
 
 impl PerpPosition {
-    pub const LEN: usize = 8 + 32 + 32 + 1 + 1 + 8 + 8 + 8 + 16 + 8 + 1; // 123
+    pub const LEN: usize = 8 + 32 + 32 + 1 + 1 + 8 + 8 + 8 + 16 + 8 + 8 + 4 + 4 + 1; // 139
 
     pub fn pda(program_id: &Pubkey, market: &Pubkey, user: &Pubkey) -> (Pubkey, u8) {
         Pubkey::find_program_address(&[SEED_PERP, market.as_ref(), user.as_ref()], program_id)
@@ -285,8 +348,17 @@ impl PerpPosition {
     pub fn load(account: &AccountInfo, program_id: &Pubkey) -> Result<Self, ProgramError> {
         check_initialized_account(account, program_id, Self::LEN, &TAG_PERP)?;
         let data = account.try_borrow_data()?;
-        Self::try_from_slice(&data[..Self::LEN])
-            .map_err(|_| PulseError::InvalidAccountTag.into())
+        let p = Self::try_from_slice(&data[..Self::LEN])
+            .map_err(|_| PulseError::InvalidAccountTag)?;
+        let expected = Pubkey::create_program_address(
+            &[SEED_PERP, &p.market, &p.owner, &[p.bump]],
+            program_id,
+        )
+        .map_err(|_| PulseError::InvalidPda)?;
+        if account.key != &expected {
+            return Err(PulseError::InvalidPda.into());
+        }
+        Ok(p)
     }
 
     pub fn save(&self, account: &AccountInfo) -> Result<(), ProgramError> {

@@ -1,9 +1,12 @@
 #![allow(unexpected_cfgs)]
 
 pub mod error;
+pub mod events;
 pub mod instruction;
 pub mod pm_amm_math;
 pub mod processor;
+pub mod pyth_oracle;
+pub mod risk_engine;
 pub mod state;
 
 #[cfg(not(feature = "no-entrypoint"))]

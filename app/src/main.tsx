@@ -1,8 +1,9 @@
 import './polyfills';
 import './index.css';
 
-import { StrictMode, useMemo } from 'react';
+import { StrictMode, useCallback, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { WalletError } from '@solana/wallet-adapter-base';
 import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react';
 import { PhantomWalletAdapter } from '@solana/wallet-adapter-phantom';
 import { SolflareWalletAdapter } from '@solana/wallet-adapter-solflare';
@@ -16,9 +17,21 @@ function Root() {
     [],
   );
 
+  const connectionConfig = useMemo(
+    () => ({ commitment: 'confirmed' as const, disableRetryOnRateLimit: true }),
+    [],
+  );
+
+  const handleWalletError = useCallback((error: WalletError) => {
+    // Wallet rejection / not-ready notices are surfaced gracefully in HeaderWalletBar without console noise
+    if (error.name === 'WalletConnectionError' || error.name === 'WalletNotReadyError') {
+      return;
+    }
+  }, []);
+
   return (
-    <ConnectionProvider endpoint={endpoint}>
-      <WalletProvider wallets={wallets} autoConnect={false}>
+    <ConnectionProvider endpoint={endpoint} config={connectionConfig}>
+      <WalletProvider wallets={wallets} autoConnect onError={handleWalletError}>
         <App />
       </WalletProvider>
     </ConnectionProvider>

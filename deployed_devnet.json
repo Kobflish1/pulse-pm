@@ -1,48 +1,657 @@
 {
-  "project": "PulsePM",
-  "cluster": "devnet",
-  "rpc_url": "https://api.devnet.solana.com",
-  "status": "awaiting_devnet_sol_airdrop",
-  "program_id": "24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur",
-  "deployer_pubkey": "7ouQNZxVsktdw43UoPdaoafnMAkeEyxuBcHhcHGKCHgv",
-  "so_path": "program/target/deploy/pulse_pm.so",
-  "so_sha256": "9dd0ffabe439dbd6723607655fe5e7589c807f74806141d40b97cc508ca0a5e1",
-  "so_bytes": 209176,
-  "rent_exempt_sol_approx": 0.52,
-  "min_deployer_sol_recommended": 0.8,
-  "airdrop_note": "Public Devnet RPC airdrop returned HTTP 429 rate-limit. Fund deployer_pubkey via https://faucet.solana.com/ (~1.5 Devnet SOL), then run ./scripts/deploy_devnet.sh.",
-  "measured_sbf_cu": {
-    "InitConfig": 5322,
-    "CrankFundingAndOracle": 6041,
-    "InitAndFaucet": 16387,
-    "OpenPerp_5xLong": 32836,
-    "SwapSpot_SellYES_ClosedForm": 34572,
-    "CreateMarket_min": 55907,
-    "CreateMarket_max": 65976,
-    "SwapSpot_BuyYES_NewtonQ40": 59892
+  "project": "PulsePM v2",
+  "version": "2.0.0-pass2-hardened",
+  "mainnet_funds_at_risk_usd": 0,
+  "program_artifact": {
+    "so_path": "program/target/deploy/pulse_pm.so",
+    "so_bytes": 297096,
+    "max_so_bytes_ceiling": 327680,
+    "so_sha256": "aef3dfa4556a14796823c45aad92a3ea76c7b8d1e1ccaeddc342e664c22bd753",
+    "solana_program_version": "2.2.1",
+    "borsh_version": "1.5.5",
+    "anchor_used": false,
+    "static_hygiene_hits": 0,
+    "no_default_features_build": "PASS (devnet-faucet Cargo feature gate on Tag 1)"
   },
-  "verified_account_sizes": {
-    "ProtocolConfig": { "bytes": 66, "tag": "PPMCFG01" },
-    "UserAccount": { "bytes": 73, "tag": "PPMUSR01" },
-    "Market": { "bytes": 355, "tag": "PPMMKT01" },
-    "SpotPosition": { "bytes": 97, "tag": "PPMSPT01" },
-    "PerpPosition": { "bytes": 123, "tag": "PPMPRP01" }
+  "verified_v2_abi": {
+    "total_pda_bytes": 905,
+    "instruction_count": 17,
+    "instruction_tags": "0..16",
+    "event_magic": "PPMEVT02",
+    "event_sizes": {
+      "SwapEvent": 98,
+      "PerpEvent": 90,
+      "ResolveEvent": 59
+    },
+    "accounts": {
+      "ProtocolConfig": {
+        "bytes": 105,
+        "tag": "PPMCFG02"
+      },
+      "UserAccount": {
+        "bytes": 81,
+        "tag": "PPMUSR02"
+      },
+      "Market": {
+        "bytes": 475,
+        "tag": "PPMMKT02"
+      },
+      "SpotPosition": {
+        "bytes": 105,
+        "tag": "PPMSPT02"
+      },
+      "PerpPosition": {
+        "bytes": 139,
+        "tag": "PPMPRP02"
+      }
+    },
+    "pyth_receiver_program_id": "rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ",
+    "pyth_push_oracle_program_id": "pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT",
+    "solana_actions_version": "2.2.1",
+    "solana_devnet_caip2": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
   },
-  "live_spot_usd_dec4": {
-    "SOL": 62.545,
-    "BTC": 49259.15,
-    "ETH": 1539.845
+  "local_agave_sbf_e2e": {
+    "validator": "solana-test-validator (Agave 4.4.2 SBF)",
+    "verified_at_utc": "2026-12-05T04:09:50Z",
+    "local_program_id": "5Mr9f1EDT1pEEMu2GzP9EtBZPXEDQhsZFonPKVs94scY",
+    "rust_tests": "32/32 PASS (test_01..test_32, incl. 10 P0/P1 negative exploit proofs)",
+    "sdk_tests": "47/47 PASS (OFFLINE_TESTS=1, exact Rust<->TS Borsh/EWMA/Pyth/Events parity)",
+    "actions_tests": "9/9 PASS (16 KB HTTP 413 guard, HEAD/GET/POST/OPTIONS, atomic-faucet perp cap)",
+    "keeper_tests": "8/8 PASS (projectCumFundingE9, liquidation margin, multi-round ADL, 4-arg Pyth window)",
+    "frontend_build": "PASS (tsc --noEmit && vite build, 0 errors)",
+    "visual_qa": "PASS (1440x900@2x & 390x844@2x, 0 console/page/asset/overflow errors)",
+    "all_17_instructions_verified": true,
+    "negative_assertions_passed": "5/5 (AdlModeActive 6036, ProtocolPaused 6034, MarketExpired 6032, 24hPythLock 6039, LosersNotSwept 6044)",
+    "ppmevt02_events_decoded": 24,
+    "ppmevt02_decode_errors": 0,
+    "solvency_drift_e6": {
+      "spot_vault_drift_e6": 0,
+      "global_oi_drift_e6": 0,
+      "collateral_drift_e6": 0,
+      "pyth_m3_retired_global_net_oi_e6": 50000000,
+      "market3_post_claim_vault_e6": 0
+    },
+    "keeper_live_cycle": {
+      "markets_scanned": 7,
+      "cranks_submitted": 4,
+      "pyth_resolutions": 1,
+      "partial_liquidations": 1,
+      "full_liquidations": 2,
+      "loser_sweeps": 1,
+      "adl_executions": 1,
+      "events_decoded": 6,
+      "realized_bounty_usdc": 12.310389,
+      "adl_active_after_cycle": false
+    },
+    "empirical_sbf_cu": {
+      "0_InitConfig": 8408,
+      "1_InitAndFaucet": 2922,
+      "2_CreateMarket": 44628,
+      "1+3_AtomicOnboarding": 45737,
+      "3_SwapSpot_BuyYES_WarmEq": 38130,
+      "3_SwapSpot_BuyYES_WarmToxDoublePass": 52558,
+      "3_SwapSpot_BuyYES_FirstTimePda": 57034,
+      "3_SwapSpot_SellYES_ClosedForm": 19802,
+      "4_AddLiquidity": 18723,
+      "5_RemoveLiquidity": 14264,
+      "6_OpenOrModifyPerp": 22710,
+      "7_ClosePerp": 14860,
+      "8_CrankFundingAndOracle": 9098,
+      "9_LiquidatePerp_Partial": 19585,
+      "9_LiquidatePerp_Full": 18090,
+      "9_LiquidatePerp_ResolvedSweep": 12360,
+      "10_ResolveMarket": 9572,
+      "11_ClaimSettled": 12735,
+      "12_MintMergeCompleteSet_Mint": 9622,
+      "12_MintMergeCompleteSet_Merge": 9514,
+      "13_HarvestShelteredUsdc": 9827,
+      "14_ResolveMarketPyth": 27007,
+      "15_AdlDeleveragePerp": 14727,
+      "16_SetProtocolPaused": 3061,
+      "warm_swap_buy_max_cu": 52558,
+      "warm_swap_buy_ceiling_cu": 55000,
+      "max_single_ix_cu": 57034,
+      "max_single_ix_ceiling_cu": 68000,
+      "all_cu_gates_passed": true
+    }
   },
-  "local_agave_e2e_verified": {
-    "validator": "solana-test-validator (Agave SBF)",
-    "rust_tests": "7/7 PASS",
-    "sdk_tests": "21/21 PASS",
-    "keeper_e2e": "markets=3, cranks=3, perps=1, feeds=[jupiter, binance, coinbase]"
+  "devnet_deployment": {
+    "cluster": "devnet",
+    "rpc_url": "https://api.devnet.solana.com",
+    "status": "deployed_live_devnet",
+    "program_id": "24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur",
+    "deployer_pubkey": "7ouQNZxVsktdw43UoPdaoafnMAkeEyxuBcHhcHGKCHgv",
+    "min_deployer_sol_required": 2.2,
+    "recommended_deployer_sol": 3,
+    "airdrop_note": "Public Devnet RPC airdrop is rate-limited (HTTP 429). Fund deployer_pubkey with 2.5-3.0 free Devnet SOL via https://faucet.solana.com/ ($0.00 mainnet funds at risk), then run ./scripts/deploy_devnet.sh.",
+    "markets_seeded": [
+      {
+        "market_id": 0,
+        "symbol": "SOL-80-DEC15",
+        "market_pda": "9DQmdwQ1MWWDFC288F8FUQ1sxPYjcaRZWgwkEDYH2VnN",
+        "create_tx": "25GThvwEnagrGxZ72NEVTCPMt293PHnL7erbUg3Xvh8gpwunpfEo17Z2bNfDzXnVZ52mxVgE8x2mvGEnDBXehV2D",
+        "pyth_settlement_tx": null
+      },
+      {
+        "market_id": 1,
+        "symbol": "BTC-60K-DEC15",
+        "market_pda": "7XfsMxoNL68kf7jjfyUciBJ9RKoHhhgoRGrUavsCa9CV",
+        "create_tx": "4jLYYTSMMSqVHLdZApHMPpnxrWgELqBUQ27X2cs7wNVc78mahZz4xS5C1DVcqMUMutxDeez8jwpXt6tGHKkm719k",
+        "pyth_settlement_tx": null
+      },
+      {
+        "market_id": 2,
+        "symbol": "ETH-2000-DEC15",
+        "market_pda": "EVdL9wzi7K3cx5u3mVteWBJVG3CwhmjkMuk1YdWvRcgF",
+        "create_tx": "5PMp3VP4L11kjznRd35v36ZyH3tY4BkXUicoHD6KC4YoY3pAXtdhdz3shhEDt5JSpv7NCnWT2fJEEqpp3Pd5EcNK",
+        "pyth_settlement_tx": null
+      },
+      {
+        "market_id": 3,
+        "symbol": "SOL-LIVE-PYTH",
+        "market_pda": "AwJc9F5JwLKpzhbiokBWfBMwtam7Xuf1NjX18CScgBKc",
+        "create_tx": "4rhNURCcDgvBpr6E9iWWrkxDNLEmwdnCG8dWpsxHYPvv5K9yZfLZ1zgYhL4N5nJE7eaqrjGSCzUn5vXM3ougXico",
+        "pyth_settlement_tx": "3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ"
+      }
+    ],
+    "tx_receipts": {
+      "InitConfig": "2xtmcvpCHhfbhFGVLRm4QdswqRbvXZgYR4gcDv81VwviFUjEz9xtQqbBqcrdbwvMKkVwFVti3kqigaR9EhrKPpyA",
+      "InitAndFaucet_1": "5UrscRQnjo5zfxmtMQJeTWTgFsmk9JL1eDKw7CZHduwYnYDmbUUEhn9yHTUx6eE1dbP4d17ShDWEq612BKNqy2RM",
+      "InitAndFaucet_2": "2xLjpqYWcFcFLn32DEt3MwRSuVvKdKABRsdrV8ffmnQasW11BF1pVES3hHm4kXomWuNyWT6hTVmwACo1DKXNK1Co",
+      "InitAndFaucet_3": "46HxT7a2NCADuVVYKFCeYxQFqbF7WmDpANpZ525N9Zg6CWZ7WjAY9a3kFwTK3a2tSDDxQYivBSMQ92gizaBBqDha",
+      "InitAndFaucet_4": "4ogniwGq3peBPe2pCS72PGBeg9HmUnQdGdt8jNvbAcDA6WSn6gwEvudEtKMxtYxxZwaPJCbdhTKNk9Jv9wqknJVE",
+      "InitAndFaucet_5": "3v5R1RBWMd6ZuA9UJNF88A3SFUxVDESE4J1CpyRqi3C61LWq79cT8vhRgrUhvfK2APG4dojcPtYjXJ3tyuHaXAcM",
+      "CreateMarket_SOL-80-DEC15": "25GThvwEnagrGxZ72NEVTCPMt293PHnL7erbUg3Xvh8gpwunpfEo17Z2bNfDzXnVZ52mxVgE8x2mvGEnDBXehV2D",
+      "CreateMarket_BTC-60K-DEC15": "4jLYYTSMMSqVHLdZApHMPpnxrWgELqBUQ27X2cs7wNVc78mahZz4xS5C1DVcqMUMutxDeez8jwpXt6tGHKkm719k",
+      "CreateMarket_ETH-2000-DEC15": "5PMp3VP4L11kjznRd35v36ZyH3tY4BkXUicoHD6KC4YoY3pAXtdhdz3shhEDt5JSpv7NCnWT2fJEEqpp3Pd5EcNK",
+      "SwapSpot_M0_BuyYES_150USDC": "3thDUFTGMR19DpnnGTV4WadSfxNjvBKeyUH7SLbHqC7yUdevyf7BcqgTdWWTBrzBAfPQNYzjK1CDv61MCgjui7PF",
+      "SwapSpot_M0_BuyNO_80USDC": "4AEBtDspLTDea8btAugriEAWSPTGrW4FtgYSTLarYPp7JFXBamXjZdBBxNGqVLHb3ugnKDJuyoPjpXBuoTQ7uPW2",
+      "SwapSpot_M0_SellYES_60Shares": "2v5XbBWRxQzysVfB6C3GbiHetWcnRiDo3YVKN7i7Y3QQ27gvK8iVAi7i7eJx8MexTg5FWhyjhNy8EifStbuSAWoF",
+      "MintCompleteSet_M0_100USDC": "2hK2KXUG2sY1V93nRrCe2Zh6HZeRrGJq5Dg2YEhcw1KtGYu2NU48EvybCPU4vWnvPsLiLJ2LauksNQGmHtcdKtF8",
+      "MergeCompleteSet_M0_50USDC": "2UniQdsAtMK9mXuzi9YeP1RNGdE3TewCRyeSpkySJz7i4kUFQHh3rzi4qt94gf3MVcLUiX2nGFfu4ceXcPnhDBvb",
+      "HarvestShelteredUsdc_M0": "66FYp6TDnMGcQc3dyWvcCfiQs1B4Hyk6P1H8QopYYa5q2SkPHYHLdmYaMLBnA96E3BgK59nQP3ZQx9AwS25YLsSp",
+      "OpenPerp_M0_5xLong_100USDC": "2rkJnPLf7nSXiCM9GahWkinpWrJ7Ezoa9GZkqc9Tp5Vfba2HYu8NmZADp7gkWTWVmRxVf1WhY4QtW1hwFtE1oJ7u",
+      "CrankFundingAndOracle_M0_SOL": "4U1cnFP8qQ3jnxQef2cvZsRHkveJMLWLDotZYTNYPRqeeLyabMJKdTUdXSHqyeXAUkZQYyXvU9LEkQV37qadmSSN",
+      "SwapSpot_M1_BuyYES_120USDC": "5xDdtGvfoGPtxp1xZp9guzBo19cWcMwKeT4Abt8WrAd8hYBQtyyrSdVTjUx5BiCWk5mbnUjdDXjdc4JKd76nMbHF",
+      "CrankFundingAndOracle_M1_BTC": "2fKdPzTQaaeUYwSADxtmBpLBXWYed3UL4GLuJ8727oWYxBcmAvxE8KiJmbCBoBFSdCmDBnPDfx3wJmp2v2xHFJQc",
+      "SwapSpot_M2_BuyYES_120USDC": "5qjvUbxn7xntkCVhjh58JQJEkyTtssbjhHUjtEozH3DxFSyyBC3H67dr1AkeyQ73XmoLiXJ7XsCfGtosa48scgZM",
+      "CrankFundingAndOracle_M2_ETH": "3oRRC3Q3PCzqRQb8UZqWDHq7MAH3xZpqu8UoQTqFmoCmX5BJoBbAnUJTdeRtBSoDy6sHWoxHi3TWDJ1CtVTDmDge",
+      "CreateMarket_SOL-LIVE-PYTH": "4rhNURCcDgvBpr6E9iWWrkxDNLEmwdnCG8dWpsxHYPvv5K9yZfLZ1zgYhL4N5nJE7eaqrjGSCzUn5vXM3ougXico",
+      "SwapSpot_M3_BuyYES_25USDC": "5zzvefG7wsSUVHkrmVfFbN283J1xEqffBkbgDhEAo6GjqTPKQS6ebjrY6MqT4ASdDA2v3xHojhB35miEWuKBHPPP",
+      "ResolveMarketPyth_M3_LiveDevnet": "3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ",
+      "ClaimSettled_M3_Deployer": "3M6YdfpDVh9drgeCs8P77Yc9we2RcfcKAWtmeCNsDAuNC33hi8irLAPY9Uxm69rsUCnfP8JnYccNHHUfN6CG1KNp"
+    },
+    "deployed_at_utc": "2026-12-05T09:58:17.412Z",
+    "explorer_program_url": "https://explorer.solana.com/address/24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur?cluster=devnet",
+    "config_pda": "6uyrbajk4LGx3TcAJJ72e5rooQmLGLMmRX3q7Q3fEsdj",
+    "explorer_config_url": "https://explorer.solana.com/address/6uyrbajk4LGx3TcAJJ72e5rooQmLGLMmRX3q7Q3fEsdj?cluster=devnet",
+    "so_path": "program/target/deploy/pulse_pm.so",
+    "so_sha256": "aef3dfa4556a14796823c45aad92a3ea76c7b8d1e1ccaeddc342e664c22bd753",
+    "so_bytes": 297096,
+    "actions_public_url": "https://pulsepm-actions.pulsepm-actions.workers.dev",
+    "actions_smoke_status": "verified_live_https"
   },
   "commands": {
     "one_command_deploy": "./scripts/deploy_devnet.sh",
-    "deploy_only": "solana program deploy --url https://api.devnet.solana.com --keypair /tmp/pulsepm_devnet_deployer.json --program-id /tmp/pulsepm_program_keypair.json program/target/deploy/pulse_pm.so",
-    "seed_and_smoke": "RPC_URL=https://api.devnet.solana.com PROGRAM_ID=24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur KEYPAIR_PATH=/tmp/pulsepm_devnet_deployer.json node program/scripts/seed_and_smoke.mjs",
-    "keeper_once": "node keeper/dist/index.js --once --rpc https://api.devnet.solana.com --program 24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur --keypair /tmp/pulsepm_devnet_deployer.json"
+    "local_sbf_e2e": "node program/scripts/seed_and_smoke.mjs --mode local",
+    "keeper_once": "node keeper/dist/index.js --once --rpc https://api.devnet.solana.com --program 24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur --keypair /tmp/pulsepm_devnet_deployer.json",
+    "visual_qa": "python3 scripts/visual_qa.py"
+  },
+  "live_devnet_receipts": {
+    "cluster": "devnet",
+    "rpc_url": "https://api.devnet.solana.com",
+    "deployed_at_utc": "2026-12-05T09:58:17.412Z",
+    "program_id": "24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur",
+    "explorer_program_url": "https://explorer.solana.com/address/24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur?cluster=devnet",
+    "deployer_pubkey": "7ouQNZxVsktdw43UoPdaoafnMAkeEyxuBcHhcHGKCHgv",
+    "config_pda": "6uyrbajk4LGx3TcAJJ72e5rooQmLGLMmRX3q7Q3fEsdj",
+    "explorer_config_url": "https://explorer.solana.com/address/6uyrbajk4LGx3TcAJJ72e5rooQmLGLMmRX3q7Q3fEsdj?cluster=devnet",
+    "so_path": "program/target/deploy/pulse_pm.so",
+    "so_sha256": "aef3dfa4556a14796823c45aad92a3ea76c7b8d1e1ccaeddc342e664c22bd753",
+    "so_bytes": 297096,
+    "live_spot_usd": {
+      "SOL": 56.89,
+      "BTC": 44419.015,
+      "ETH": 1391.105
+    },
+    "verified_accounts": {
+      "ProtocolConfig": {
+        "pubkey": "6uyrbajk4LGx3TcAJJ72e5rooQmLGLMmRX3q7Q3fEsdj",
+        "bytes": 105,
+        "tag": "PPMCFG02",
+        "owner": "24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur"
+      },
+      "UserAccount": {
+        "pubkey": "9FJi9sgCzYmk2X89ZbmsfQ6NmLtV9tZGTJG4peeWgaHt",
+        "bytes": 81,
+        "tag": "PPMUSR02",
+        "owner": "24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur"
+      },
+      "Market": {
+        "pubkey": "9DQmdwQ1MWWDFC288F8FUQ1sxPYjcaRZWgwkEDYH2VnN",
+        "bytes": 475,
+        "tag": "PPMMKT02",
+        "owner": "24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur"
+      },
+      "SpotPosition": {
+        "pubkey": "9p31FbscTcuGHsmmbec8UVE633EVzUQmXeEbPp77sQon",
+        "bytes": 105,
+        "tag": "PPMSPT02",
+        "owner": "24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur"
+      },
+      "PerpPosition": {
+        "pubkey": "AwiDT51s1NTMUkkP1tMudvE76FzR9J7Rd95oTiGeEREV",
+        "bytes": 139,
+        "tag": "PPMPRP02",
+        "owner": "24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur"
+      }
+    },
+    "measured_devnet_cu": {
+      "InitConfig": 5408,
+      "InitAndFaucet_1": 17309,
+      "InitAndFaucet_2": 2922,
+      "InitAndFaucet_3": 2922,
+      "InitAndFaucet_4": 2922,
+      "InitAndFaucet_5": 2922,
+      "CreateMarket_SOL-80-DEC15": 38673,
+      "CreateMarket_BTC-60K-DEC15": 48592,
+      "CreateMarket_ETH-2000-DEC15": 41667,
+      "SwapSpot_M0_BuyYES_150USDC": 52537,
+      "SwapSpot_M0_BuyNO_80USDC": 38161,
+      "SwapSpot_M0_SellYES_60Shares": 21201,
+      "MintCompleteSet_M0_100USDC": 9622,
+      "MergeCompleteSet_M0_50USDC": 9514,
+      "HarvestShelteredUsdc_M0": 9826,
+      "OpenPerp_M0_5xLong_100USDC": 19709,
+      "CrankFundingAndOracle_M0_SOL": 14098,
+      "SwapSpot_M1_BuyYES_120USDC": 38319,
+      "CrankFundingAndOracle_M1_BTC": 10612,
+      "SwapSpot_M2_BuyYES_120USDC": 38289,
+      "CrankFundingAndOracle_M2_ETH": 9110,
+      "CreateMarket_SOL-LIVE-PYTH": 39140,
+      "SwapSpot_M3_BuyYES_25USDC": 39127,
+      "ResolveMarketPyth_M3_LiveDevnet": 27156,
+      "ClaimSettled_M3_Deployer": 9318
+    },
+    "pyth_settlement_proof": {
+      "market_id": 3,
+      "symbol": "SOL-LIVE-PYTH",
+      "market_pda": "AwJc9F5JwLKpzhbiokBWfBMwtam7Xuf1NjX18CScgBKc",
+      "pyth_pda": "7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE",
+      "pyth_price_usd": 56.920352,
+      "pyth_publish_time": 1796464675,
+      "pyth_prev_publish_time": 1796464674,
+      "pyth_posted_slot": 529705880,
+      "settlement_tier": 2,
+      "settlement_mode": "tier2_fallback",
+      "signature": "3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ",
+      "compute_units": 27156,
+      "slot": 529705885,
+      "explorer_tx_url": "https://explorer.solana.com/tx/3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ?cluster=devnet"
+    },
+    "events_summary": {
+      "total_decoded": 8,
+      "swap_events": 6,
+      "perp_events": 1,
+      "resolve_events": 1,
+      "decode_errors": 0
+    },
+    "markets": [
+      {
+        "market_id": 0,
+        "symbol": "SOL-80-DEC15",
+        "question": "Will SOL trade >= $80.00 on Pyth at Dec 15, 2026 21:00 UTC?",
+        "asset_code": 0,
+        "strike_usd": 80,
+        "live_spot_usd": 56.89,
+        "expiry_ts": 1797368400,
+        "pyth_feed_id": "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d",
+        "pyth_pda": "7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE",
+        "market_pda": "9DQmdwQ1MWWDFC288F8FUQ1sxPYjcaRZWgwkEDYH2VnN",
+        "create_tx": "25GThvwEnagrGxZ72NEVTCPMt293PHnL7erbUg3Xvh8gpwunpfEo17Z2bNfDzXnVZ52mxVgE8x2mvGEnDBXehV2D",
+        "pyth_settlement_tx": null,
+        "explorer_market_url": "https://explorer.solana.com/address/9DQmdwQ1MWWDFC288F8FUQ1sxPYjcaRZWgwkEDYH2VnN?cluster=devnet",
+        "explorer_create_tx_url": "https://explorer.solana.com/tx/25GThvwEnagrGxZ72NEVTCPMt293PHnL7erbUg3Xvh8gpwunpfEo17Z2bNfDzXnVZ52mxVgE8x2mvGEnDBXehV2D?cluster=devnet",
+        "explorer_pyth_settlement_tx_url": null
+      },
+      {
+        "market_id": 1,
+        "symbol": "BTC-60K-DEC15",
+        "question": "Will BTC trade >= $60,000 on Pyth at Dec 15, 2026 21:00 UTC?",
+        "asset_code": 1,
+        "strike_usd": 60000,
+        "live_spot_usd": 44419.015,
+        "expiry_ts": 1797368400,
+        "pyth_feed_id": "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43",
+        "pyth_pda": "4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo",
+        "market_pda": "7XfsMxoNL68kf7jjfyUciBJ9RKoHhhgoRGrUavsCa9CV",
+        "create_tx": "4jLYYTSMMSqVHLdZApHMPpnxrWgELqBUQ27X2cs7wNVc78mahZz4xS5C1DVcqMUMutxDeez8jwpXt6tGHKkm719k",
+        "pyth_settlement_tx": null,
+        "explorer_market_url": "https://explorer.solana.com/address/7XfsMxoNL68kf7jjfyUciBJ9RKoHhhgoRGrUavsCa9CV?cluster=devnet",
+        "explorer_create_tx_url": "https://explorer.solana.com/tx/4jLYYTSMMSqVHLdZApHMPpnxrWgELqBUQ27X2cs7wNVc78mahZz4xS5C1DVcqMUMutxDeez8jwpXt6tGHKkm719k?cluster=devnet",
+        "explorer_pyth_settlement_tx_url": null
+      },
+      {
+        "market_id": 2,
+        "symbol": "ETH-2000-DEC15",
+        "question": "Will ETH trade >= $2,000 on Pyth at Dec 15, 2026 21:00 UTC?",
+        "asset_code": 2,
+        "strike_usd": 2000,
+        "live_spot_usd": 1391.105,
+        "expiry_ts": 1797368400,
+        "pyth_feed_id": "ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace",
+        "pyth_pda": "42amVS4KgzR9rA28tkVYqVXjq9Qa8dcZQMbH5EYFX6XC",
+        "market_pda": "EVdL9wzi7K3cx5u3mVteWBJVG3CwhmjkMuk1YdWvRcgF",
+        "create_tx": "5PMp3VP4L11kjznRd35v36ZyH3tY4BkXUicoHD6KC4YoY3pAXtdhdz3shhEDt5JSpv7NCnWT2fJEEqpp3Pd5EcNK",
+        "pyth_settlement_tx": null,
+        "explorer_market_url": "https://explorer.solana.com/address/EVdL9wzi7K3cx5u3mVteWBJVG3CwhmjkMuk1YdWvRcgF?cluster=devnet",
+        "explorer_create_tx_url": "https://explorer.solana.com/tx/5PMp3VP4L11kjznRd35v36ZyH3tY4BkXUicoHD6KC4YoY3pAXtdhdz3shhEDt5JSpv7NCnWT2fJEEqpp3Pd5EcNK?cluster=devnet",
+        "explorer_pyth_settlement_tx_url": null
+      },
+      {
+        "market_id": 3,
+        "symbol": "SOL-LIVE-PYTH",
+        "question": "Live Pyth Settlement Proof: Will SOL >= $51.00 at 90s expiry?",
+        "asset_code": 0,
+        "strike_usd": 51,
+        "live_spot_usd": 56.89,
+        "expiry_ts": 1796464075,
+        "pyth_feed_id": "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d",
+        "pyth_pda": "7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE",
+        "market_pda": "AwJc9F5JwLKpzhbiokBWfBMwtam7Xuf1NjX18CScgBKc",
+        "create_tx": "4rhNURCcDgvBpr6E9iWWrkxDNLEmwdnCG8dWpsxHYPvv5K9yZfLZ1zgYhL4N5nJE7eaqrjGSCzUn5vXM3ougXico",
+        "pyth_settlement_tx": "3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ",
+        "explorer_market_url": "https://explorer.solana.com/address/AwJc9F5JwLKpzhbiokBWfBMwtam7Xuf1NjX18CScgBKc?cluster=devnet",
+        "explorer_create_tx_url": "https://explorer.solana.com/tx/4rhNURCcDgvBpr6E9iWWrkxDNLEmwdnCG8dWpsxHYPvv5K9yZfLZ1zgYhL4N5nJE7eaqrjGSCzUn5vXM3ougXico?cluster=devnet",
+        "explorer_pyth_settlement_tx_url": "https://explorer.solana.com/tx/3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ?cluster=devnet"
+      }
+    ],
+    "transactions": [
+      {
+        "label": "InitConfig",
+        "tag": 0,
+        "signature": "2xtmcvpCHhfbhFGVLRm4QdswqRbvXZgYR4gcDv81VwviFUjEz9xtQqbBqcrdbwvMKkVwFVti3kqigaR9EhrKPpyA",
+        "compute_units": 5408,
+        "slot": 529702869,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/2xtmcvpCHhfbhFGVLRm4QdswqRbvXZgYR4gcDv81VwviFUjEz9xtQqbBqcrdbwvMKkVwFVti3kqigaR9EhrKPpyA?cluster=devnet"
+      },
+      {
+        "label": "InitAndFaucet_1",
+        "tag": 1,
+        "signature": "5UrscRQnjo5zfxmtMQJeTWTgFsmk9JL1eDKw7CZHduwYnYDmbUUEhn9yHTUx6eE1dbP4d17ShDWEq612BKNqy2RM",
+        "compute_units": 17309,
+        "slot": 529702873,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/5UrscRQnjo5zfxmtMQJeTWTgFsmk9JL1eDKw7CZHduwYnYDmbUUEhn9yHTUx6eE1dbP4d17ShDWEq612BKNqy2RM?cluster=devnet"
+      },
+      {
+        "label": "InitAndFaucet_2",
+        "tag": 1,
+        "signature": "2xLjpqYWcFcFLn32DEt3MwRSuVvKdKABRsdrV8ffmnQasW11BF1pVES3hHm4kXomWuNyWT6hTVmwACo1DKXNK1Co",
+        "compute_units": 2922,
+        "slot": 529702876,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/2xLjpqYWcFcFLn32DEt3MwRSuVvKdKABRsdrV8ffmnQasW11BF1pVES3hHm4kXomWuNyWT6hTVmwACo1DKXNK1Co?cluster=devnet"
+      },
+      {
+        "label": "InitAndFaucet_3",
+        "tag": 1,
+        "signature": "46HxT7a2NCADuVVYKFCeYxQFqbF7WmDpANpZ525N9Zg6CWZ7WjAY9a3kFwTK3a2tSDDxQYivBSMQ92gizaBBqDha",
+        "compute_units": 2922,
+        "slot": 529702892,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/46HxT7a2NCADuVVYKFCeYxQFqbF7WmDpANpZ525N9Zg6CWZ7WjAY9a3kFwTK3a2tSDDxQYivBSMQ92gizaBBqDha?cluster=devnet"
+      },
+      {
+        "label": "InitAndFaucet_4",
+        "tag": 1,
+        "signature": "4ogniwGq3peBPe2pCS72PGBeg9HmUnQdGdt8jNvbAcDA6WSn6gwEvudEtKMxtYxxZwaPJCbdhTKNk9Jv9wqknJVE",
+        "compute_units": 2922,
+        "slot": 529702896,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/4ogniwGq3peBPe2pCS72PGBeg9HmUnQdGdt8jNvbAcDA6WSn6gwEvudEtKMxtYxxZwaPJCbdhTKNk9Jv9wqknJVE?cluster=devnet"
+      },
+      {
+        "label": "InitAndFaucet_5",
+        "tag": 1,
+        "signature": "3v5R1RBWMd6ZuA9UJNF88A3SFUxVDESE4J1CpyRqi3C61LWq79cT8vhRgrUhvfK2APG4dojcPtYjXJ3tyuHaXAcM",
+        "compute_units": 2922,
+        "slot": 529702900,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/3v5R1RBWMd6ZuA9UJNF88A3SFUxVDESE4J1CpyRqi3C61LWq79cT8vhRgrUhvfK2APG4dojcPtYjXJ3tyuHaXAcM?cluster=devnet"
+      },
+      {
+        "label": "CreateMarket_SOL-80-DEC15",
+        "tag": 2,
+        "signature": "25GThvwEnagrGxZ72NEVTCPMt293PHnL7erbUg3Xvh8gpwunpfEo17Z2bNfDzXnVZ52mxVgE8x2mvGEnDBXehV2D",
+        "compute_units": 38673,
+        "slot": 529702904,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/25GThvwEnagrGxZ72NEVTCPMt293PHnL7erbUg3Xvh8gpwunpfEo17Z2bNfDzXnVZ52mxVgE8x2mvGEnDBXehV2D?cluster=devnet"
+      },
+      {
+        "label": "CreateMarket_BTC-60K-DEC15",
+        "tag": 2,
+        "signature": "4jLYYTSMMSqVHLdZApHMPpnxrWgELqBUQ27X2cs7wNVc78mahZz4xS5C1DVcqMUMutxDeez8jwpXt6tGHKkm719k",
+        "compute_units": 48592,
+        "slot": 529702908,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/4jLYYTSMMSqVHLdZApHMPpnxrWgELqBUQ27X2cs7wNVc78mahZz4xS5C1DVcqMUMutxDeez8jwpXt6tGHKkm719k?cluster=devnet"
+      },
+      {
+        "label": "CreateMarket_ETH-2000-DEC15",
+        "tag": 2,
+        "signature": "5PMp3VP4L11kjznRd35v36ZyH3tY4BkXUicoHD6KC4YoY3pAXtdhdz3shhEDt5JSpv7NCnWT2fJEEqpp3Pd5EcNK",
+        "compute_units": 41667,
+        "slot": 529702916,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/5PMp3VP4L11kjznRd35v36ZyH3tY4BkXUicoHD6KC4YoY3pAXtdhdz3shhEDt5JSpv7NCnWT2fJEEqpp3Pd5EcNK?cluster=devnet"
+      },
+      {
+        "label": "SwapSpot_M0_BuyYES_150USDC",
+        "tag": 3,
+        "signature": "3thDUFTGMR19DpnnGTV4WadSfxNjvBKeyUH7SLbHqC7yUdevyf7BcqgTdWWTBrzBAfPQNYzjK1CDv61MCgjui7PF",
+        "compute_units": 52537,
+        "slot": 529702920,
+        "events_count": 1,
+        "explorer_url": "https://explorer.solana.com/tx/3thDUFTGMR19DpnnGTV4WadSfxNjvBKeyUH7SLbHqC7yUdevyf7BcqgTdWWTBrzBAfPQNYzjK1CDv61MCgjui7PF?cluster=devnet"
+      },
+      {
+        "label": "SwapSpot_M0_BuyNO_80USDC",
+        "tag": 3,
+        "signature": "4AEBtDspLTDea8btAugriEAWSPTGrW4FtgYSTLarYPp7JFXBamXjZdBBxNGqVLHb3ugnKDJuyoPjpXBuoTQ7uPW2",
+        "compute_units": 38161,
+        "slot": 529702924,
+        "events_count": 1,
+        "explorer_url": "https://explorer.solana.com/tx/4AEBtDspLTDea8btAugriEAWSPTGrW4FtgYSTLarYPp7JFXBamXjZdBBxNGqVLHb3ugnKDJuyoPjpXBuoTQ7uPW2?cluster=devnet"
+      },
+      {
+        "label": "SwapSpot_M0_SellYES_60Shares",
+        "tag": 3,
+        "signature": "2v5XbBWRxQzysVfB6C3GbiHetWcnRiDo3YVKN7i7Y3QQ27gvK8iVAi7i7eJx8MexTg5FWhyjhNy8EifStbuSAWoF",
+        "compute_units": 21201,
+        "slot": 529702928,
+        "events_count": 1,
+        "explorer_url": "https://explorer.solana.com/tx/2v5XbBWRxQzysVfB6C3GbiHetWcnRiDo3YVKN7i7Y3QQ27gvK8iVAi7i7eJx8MexTg5FWhyjhNy8EifStbuSAWoF?cluster=devnet"
+      },
+      {
+        "label": "MintCompleteSet_M0_100USDC",
+        "tag": 12,
+        "signature": "2hK2KXUG2sY1V93nRrCe2Zh6HZeRrGJq5Dg2YEhcw1KtGYu2NU48EvybCPU4vWnvPsLiLJ2LauksNQGmHtcdKtF8",
+        "compute_units": 9622,
+        "slot": 529702932,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/2hK2KXUG2sY1V93nRrCe2Zh6HZeRrGJq5Dg2YEhcw1KtGYu2NU48EvybCPU4vWnvPsLiLJ2LauksNQGmHtcdKtF8?cluster=devnet"
+      },
+      {
+        "label": "MergeCompleteSet_M0_50USDC",
+        "tag": 12,
+        "signature": "2UniQdsAtMK9mXuzi9YeP1RNGdE3TewCRyeSpkySJz7i4kUFQHh3rzi4qt94gf3MVcLUiX2nGFfu4ceXcPnhDBvb",
+        "compute_units": 9514,
+        "slot": 529702936,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/2UniQdsAtMK9mXuzi9YeP1RNGdE3TewCRyeSpkySJz7i4kUFQHh3rzi4qt94gf3MVcLUiX2nGFfu4ceXcPnhDBvb?cluster=devnet"
+      },
+      {
+        "label": "HarvestShelteredUsdc_M0",
+        "tag": 13,
+        "signature": "66FYp6TDnMGcQc3dyWvcCfiQs1B4Hyk6P1H8QopYYa5q2SkPHYHLdmYaMLBnA96E3BgK59nQP3ZQx9AwS25YLsSp",
+        "compute_units": 9826,
+        "slot": 529702942,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/66FYp6TDnMGcQc3dyWvcCfiQs1B4Hyk6P1H8QopYYa5q2SkPHYHLdmYaMLBnA96E3BgK59nQP3ZQx9AwS25YLsSp?cluster=devnet"
+      },
+      {
+        "label": "OpenPerp_M0_5xLong_100USDC",
+        "tag": 6,
+        "signature": "2rkJnPLf7nSXiCM9GahWkinpWrJ7Ezoa9GZkqc9Tp5Vfba2HYu8NmZADp7gkWTWVmRxVf1WhY4QtW1hwFtE1oJ7u",
+        "compute_units": 19709,
+        "slot": 529702954,
+        "events_count": 1,
+        "explorer_url": "https://explorer.solana.com/tx/2rkJnPLf7nSXiCM9GahWkinpWrJ7Ezoa9GZkqc9Tp5Vfba2HYu8NmZADp7gkWTWVmRxVf1WhY4QtW1hwFtE1oJ7u?cluster=devnet"
+      },
+      {
+        "label": "CrankFundingAndOracle_M0_SOL",
+        "tag": 8,
+        "signature": "4U1cnFP8qQ3jnxQef2cvZsRHkveJMLWLDotZYTNYPRqeeLyabMJKdTUdXSHqyeXAUkZQYyXvU9LEkQV37qadmSSN",
+        "compute_units": 14098,
+        "slot": 529702958,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/4U1cnFP8qQ3jnxQef2cvZsRHkveJMLWLDotZYTNYPRqeeLyabMJKdTUdXSHqyeXAUkZQYyXvU9LEkQV37qadmSSN?cluster=devnet"
+      },
+      {
+        "label": "SwapSpot_M1_BuyYES_120USDC",
+        "tag": 3,
+        "signature": "5xDdtGvfoGPtxp1xZp9guzBo19cWcMwKeT4Abt8WrAd8hYBQtyyrSdVTjUx5BiCWk5mbnUjdDXjdc4JKd76nMbHF",
+        "compute_units": 38319,
+        "slot": 529702962,
+        "events_count": 1,
+        "explorer_url": "https://explorer.solana.com/tx/5xDdtGvfoGPtxp1xZp9guzBo19cWcMwKeT4Abt8WrAd8hYBQtyyrSdVTjUx5BiCWk5mbnUjdDXjdc4JKd76nMbHF?cluster=devnet"
+      },
+      {
+        "label": "CrankFundingAndOracle_M1_BTC",
+        "tag": 8,
+        "signature": "2fKdPzTQaaeUYwSADxtmBpLBXWYed3UL4GLuJ8727oWYxBcmAvxE8KiJmbCBoBFSdCmDBnPDfx3wJmp2v2xHFJQc",
+        "compute_units": 10612,
+        "slot": 529702970,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/2fKdPzTQaaeUYwSADxtmBpLBXWYed3UL4GLuJ8727oWYxBcmAvxE8KiJmbCBoBFSdCmDBnPDfx3wJmp2v2xHFJQc?cluster=devnet"
+      },
+      {
+        "label": "SwapSpot_M2_BuyYES_120USDC",
+        "tag": 3,
+        "signature": "5qjvUbxn7xntkCVhjh58JQJEkyTtssbjhHUjtEozH3DxFSyyBC3H67dr1AkeyQ73XmoLiXJ7XsCfGtosa48scgZM",
+        "compute_units": 38289,
+        "slot": 529702983,
+        "events_count": 1,
+        "explorer_url": "https://explorer.solana.com/tx/5qjvUbxn7xntkCVhjh58JQJEkyTtssbjhHUjtEozH3DxFSyyBC3H67dr1AkeyQ73XmoLiXJ7XsCfGtosa48scgZM?cluster=devnet"
+      },
+      {
+        "label": "CrankFundingAndOracle_M2_ETH",
+        "tag": 8,
+        "signature": "3oRRC3Q3PCzqRQb8UZqWDHq7MAH3xZpqu8UoQTqFmoCmX5BJoBbAnUJTdeRtBSoDy6sHWoxHi3TWDJ1CtVTDmDge",
+        "compute_units": 9110,
+        "slot": 529702988,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/3oRRC3Q3PCzqRQb8UZqWDHq7MAH3xZpqu8UoQTqFmoCmX5BJoBbAnUJTdeRtBSoDy6sHWoxHi3TWDJ1CtVTDmDge?cluster=devnet"
+      },
+      {
+        "label": "CreateMarket_SOL-LIVE-PYTH",
+        "tag": 2,
+        "signature": "4rhNURCcDgvBpr6E9iWWrkxDNLEmwdnCG8dWpsxHYPvv5K9yZfLZ1zgYhL4N5nJE7eaqrjGSCzUn5vXM3ougXico",
+        "compute_units": 39140,
+        "slot": 529703002,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/4rhNURCcDgvBpr6E9iWWrkxDNLEmwdnCG8dWpsxHYPvv5K9yZfLZ1zgYhL4N5nJE7eaqrjGSCzUn5vXM3ougXico?cluster=devnet"
+      },
+      {
+        "label": "SwapSpot_M3_BuyYES_25USDC",
+        "tag": 3,
+        "signature": "5zzvefG7wsSUVHkrmVfFbN283J1xEqffBkbgDhEAo6GjqTPKQS6ebjrY6MqT4ASdDA2v3xHojhB35miEWuKBHPPP",
+        "compute_units": 39127,
+        "slot": 529703012,
+        "events_count": 1,
+        "explorer_url": "https://explorer.solana.com/tx/5zzvefG7wsSUVHkrmVfFbN283J1xEqffBkbgDhEAo6GjqTPKQS6ebjrY6MqT4ASdDA2v3xHojhB35miEWuKBHPPP?cluster=devnet"
+      },
+      {
+        "label": "ResolveMarketPyth_M3_LiveDevnet",
+        "tag": 14,
+        "signature": "3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ",
+        "compute_units": 27156,
+        "slot": 529705885,
+        "events_count": 1,
+        "explorer_url": "https://explorer.solana.com/tx/3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ?cluster=devnet"
+      },
+      {
+        "label": "ClaimSettled_M3_Deployer",
+        "tag": 11,
+        "signature": "3M6YdfpDVh9drgeCs8P77Yc9we2RcfcKAWtmeCNsDAuNC33hi8irLAPY9Uxm69rsUCnfP8JnYccNHHUfN6CG1KNp",
+        "compute_units": 9318,
+        "slot": 529705892,
+        "events_count": 0,
+        "explorer_url": "https://explorer.solana.com/tx/3M6YdfpDVh9drgeCs8P77Yc9we2RcfcKAWtmeCNsDAuNC33hi8irLAPY9Uxm69rsUCnfP8JnYccNHHUfN6CG1KNp?cluster=devnet"
+      }
+    ],
+    "keeper_cycle": {
+      "on_chain_now_ts": 1796464696,
+      "markets_scanned": 4,
+      "cranks_submitted": 3,
+      "pyth_resolutions": 0,
+      "partial_liquidations": 0,
+      "full_liquidations": 0,
+      "loser_sweeps": 0,
+      "adl_executions": 0,
+      "events_decoded": 0,
+      "realized_bounty_usdc": 0,
+      "adl_active_after_cycle": false,
+      "pending_pyth_settlements": [],
+      "transactions": [
+        {
+          "duty": "crank",
+          "marketId": 0,
+          "symbol": "SOL-80-DEC15",
+          "signature": "3hVXqNcXBSVp6nm5psNuscM8MLMUbDsYrJLftnk9kekpMGvYUzoyH7CRZpWYeP4mKBL813eEcFX5WgQ7WLMi7P41",
+          "computeUnits": 14154,
+          "bountyUsdc": 0,
+          "details": "spot=56.92, fairProb=2.71%, pythSync=true",
+          "explorer_url": "https://explorer.solana.com/tx/3hVXqNcXBSVp6nm5psNuscM8MLMUbDsYrJLftnk9kekpMGvYUzoyH7CRZpWYeP4mKBL813eEcFX5WgQ7WLMi7P41?cluster=devnet"
+        },
+        {
+          "duty": "crank",
+          "marketId": 1,
+          "symbol": "BTC-60K-DEC15",
+          "signature": "5rKj7ZxHdWCb3aYtRbL6feEgB9Nhq9PRzc2mHfsTtk78wF6KH8RKRb2prFJ6APDjrtn8CVNg31rCbKwLGnM5T22V",
+          "computeUnits": 10668,
+          "bountyUsdc": 0,
+          "details": "spot=44401.72, fairProb=3.06%, pythSync=true",
+          "explorer_url": "https://explorer.solana.com/tx/5rKj7ZxHdWCb3aYtRbL6feEgB9Nhq9PRzc2mHfsTtk78wF6KH8RKRb2prFJ6APDjrtn8CVNg31rCbKwLGnM5T22V?cluster=devnet"
+        },
+        {
+          "duty": "crank",
+          "marketId": 2,
+          "symbol": "ETH-2000-DEC15",
+          "signature": "3oRgrncU7BENn61zuQ3PTUbap6jAc4cE1CzzG2KcJAPYksPywaPCD9iNCAgZjeVBYsTDy949d5izDREPsZVHu596",
+          "computeUnits": 6659,
+          "bountyUsdc": 0,
+          "details": "spot=1391.54, fairProb=45.50%, pythSync=false",
+          "explorer_url": "https://explorer.solana.com/tx/3oRgrncU7BENn61zuQ3PTUbap6jAc4cE1CzzG2KcJAPYksPywaPCD9iNCAgZjeVBYsTDy949d5izDREPsZVHu596?cluster=devnet"
+        }
+      ]
+    },
+    "actions_public_url": "https://pulsepm-actions.pulsepm-actions.workers.dev",
+    "actions_smoke_status": "verified_live_https",
+    "actions_worker_version_id": "7bea1017-beb4-4d91-8770-501a69827bf4",
+    "actions_rpc_url": "https://solana-devnet.gateway.tatum.io",
+    "actions_verified_checks": [
+      "GET /actions.json -> 200 (X-Action-Version: 2.2.1, CAIP-2 solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1, CORS *, 3 rules)",
+      "OPTIONS /api/actions/trade -> 200",
+      "HEAD /api/actions/trade -> 200",
+      "GET /api/actions/trade?market=0&mode=perp&dir=long&lev=5&usd=200 -> 200 (type=action)",
+      "GET /api/actions/trade?market=3&mode=spot&outcome=yes&usd=50 -> 200 (disabled=true, Market Closed)",
+      "POST /api/actions/trade?market=0&mode=perp&dir=long&lev=5&usd=200 -> 200 (357 B unsigned tx, existing user)",
+      "POST /api/actions/trade?market=0&mode=spot&outcome=yes&usd=100 -> 200 (369 B unsigned 1-sig atomic onboarding tx)",
+      "POST /api/actions/trade (>16 KB body) -> 413 Payload Too Large"
+    ]
   }
 }

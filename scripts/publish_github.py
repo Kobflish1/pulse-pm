@@ -1,22 +1,51 @@
 #!/usr/bin/env python3
-"""Publish standalone PulsePM repository and GitHub Pages site cleanly (non-destructive)."""
+"""Publish standalone PulsePM v2 repository and GitHub Pages site cleanly (non-destructive)."""
 import json
 import os
 import pathlib
 import shutil
 import subprocess
-import sys
 import tempfile
 
-SRC = pathlib.Path("/Users/elias/Documents/ambition/projects/solana_pulse_pm")
+SRC = pathlib.Path(__file__).resolve().parent.parent
 REPO = "Kobflish1/pulse-pm"
 REMOTE = f"https://github.com/{REPO}.git"
 HOMEPAGE = "https://kobflish1.github.io/pulse-pm/"
 DESC = (
-    "Perp-Calibrated Dynamic pm-AMM + 5x Leveraged Prediction Perps on Solana "
-    "(Pure Native Rust SBF, 48% LVR Reduction, Live Jupiter Perps Dislocation Engine)"
+    "PulsePM v2 — Manipulation-Proof 5x Binary Perps & Dynamic pm-AMM on Solana "
+    "(Pure-Native Rust SBF, EWMA Flash-Shield, Closed-Form Partial Liq, Trustless Pyth v2, Solana Actions v2.2.1)"
 )
-IGNORE_DIRS = {"node_modules", "target", "dist", ".git", "__pycache__"}
+IGNORE_DIRS = {"node_modules", "target", "dist", ".git", "__pycache__", ".venv", ".wrangler"}
+SECRET_SUBSTRINGS = (
+    "keypair",
+    "mnemonic",
+    "keystore",
+    "id_rsa",
+    "id_ed25519",
+    ".secret",
+)
+SECRET_EXTENSIONS = (
+    ".pem",
+    ".key",
+    ".seed",
+    ".secret",
+    ".p12",
+    ".pfx",
+    ".log",
+)
+
+
+def is_excluded_file(fname: str) -> bool:
+    low = fname.lower()
+    if fname == ".DS_Store":
+        return True
+    if low == ".env" or low.startswith(".env.") or low.startswith(".env_"):
+        return True
+    if any(token in low for token in SECRET_SUBSTRINGS):
+        return True
+    if any(low.endswith(ext) for ext in SECRET_EXTENSIONS):
+        return True
+    return False
 
 
 def run(cmd, cwd=None, check=True):
@@ -31,13 +60,7 @@ def copy_clean_tree(src: pathlib.Path, dst: pathlib.Path) -> int:
         target_dir = dst / rel_root
         target_dir.mkdir(parents=True, exist_ok=True)
         for fname in files:
-            low = fname.lower()
-            if (
-                fname == ".DS_Store"
-                or "keypair" in low
-                or low.startswith(".env")
-                or low.endswith(".log")
-            ):
+            if is_excluded_file(fname):
                 continue
             src_f = pathlib.Path(root) / fname
             if src_f.stat().st_size >= 2_000_000:
@@ -87,7 +110,7 @@ def main() -> None:
         if status:
             run([
                 "git", "commit", "-m",
-                "PulsePM v1.0: Pure-Native Solana SBF Dynamic pm-AMM + 5x Perps + Live Jupiter Dislocation Terminal",
+                "PulsePM v2.0: Hardened Pure-Native SBF Dynamic pm-AMM + 5x EWMA Perps + Trustless Pyth v2 + Solana Actions v2.2.1",
             ], cwd=main_dir)
             run(["git", "push", "-u", "origin", "main"], cwd=main_dir)
             print(f"Pushed main branch ({staged_count} files)")
@@ -118,7 +141,7 @@ def main() -> None:
         run(["git", "add", "-A"], cwd=pages_dir)
         pstatus = run(["git", "status", "--porcelain"], cwd=pages_dir).stdout.strip()
         if pstatus:
-            run(["git", "commit", "-m", "Deploy PulsePM institutional terminal to GitHub Pages"], cwd=pages_dir)
+            run(["git", "commit", "-m", "Deploy PulsePM v2.0 institutional terminal to GitHub Pages"], cwd=pages_dir)
             run(["git", "push", "-u", "origin", "gh-pages"], cwd=pages_dir)
             print(f"Pushed gh-pages branch ({pages_count} dist files)")
         else:

@@ -1,17 +1,35 @@
 import {
   BPS_DENOMINATOR,
   DEFAULT_LIQUIDATION_BOUNTY_BPS,
+  DEFAULT_LIQ_INS_PENALTY_BPS,
   DEFAULT_MAINTENANCE_MARGIN_BPS,
   DEFAULT_MIN_TAU_SECS,
   DEFAULT_SWAP_FEE_BPS,
+  DEFAULT_TARGET_PARTIAL_MARGIN_BPS,
+  FP_SCALE,
   FP_SCALE_NUM,
   FUNDING_RATE_CAP_BPS_PER_HOUR,
+  HALF_Q40,
+  MAX_DYNAMIC_SWAP_FEE_BPS,
   MAX_PROB_E9,
+  MAX_PROB_E9_BIGINT,
+  MAX_SKEW_SPREAD_E9,
+  MIN_PERP_COLLATERAL_E6,
   MIN_PROB_E9,
+  MIN_PROB_E9_BIGINT,
+  ONE_Q40,
+  Q40_SHIFT,
+  SKEW_SPREAD_SCALE_E9,
   USDC_UNIT,
   Z_CLAMP,
 } from './config.js';
-import { type MarketAccount, PerpDirection, type PerpPositionAccount } from './borsh.js';
+import {
+  type MarketAccount,
+  PerpDirection,
+  type PerpPositionAccount,
+  type ProtocolConfigAccount,
+  type SpotPositionAccount,
+} from './borsh.js';
 
 const INV_SQRT_2PI = 1 / Math.sqrt(2 * Math.PI);
 const SQRT_2 = Math.SQRT2;
@@ -341,6 +359,10 @@ export interface SwapQuote {
   estimatedCu: number;
 }
 
+/** Empirically calibrated PulsePM v2 Agave SBF compute unit estimates for Spot Swaps. */
+export const ESTIMATED_CU_SWAP_BUY = 45_000;
+export const ESTIMATED_CU_SWAP_SELL = 19_800;
+
 /** Quotes buying YES outcome shares with USDC on Paradigm pm-AMM. */
 export function quoteBuyYes(
   xYes: number,
@@ -351,7 +373,7 @@ export function quoteBuyYes(
 ): SwapQuote {
   const { z: zPre, probYes: preProbYes } = impliedProbFromReserves(xYes, yNo, L);
   if (usdcIn <= 0 || L <= 0) {
-    return emptyQuote(true, 0, xYes, yNo, zPre, preProbYes, 59_892);
+    return emptyQuote(true, 0, xYes, yNo, zPre, preProbYes, ESTIMATED_CU_SWAP_BUY);
   }
   const feeUsdc = (usdcIn * feeBps) / BPS_DENOMINATOR;
   const netIn = usdcIn - feeUsdc;
@@ -379,7 +401,7 @@ export function quoteBuyYes(
     xYesNew: xNew,
     yNoNew: yNew,
     zNew,
-    estimatedCu: 59_892,
+    estimatedCu: ESTIMATED_CU_SWAP_BUY,
   };
 }
 
@@ -394,7 +416,7 @@ export function quoteBuyNo(
   const { z: zPre, probYes: preProbYes } = impliedProbFromReserves(xYes, yNo, L);
   const preProbNo = 1 - preProbYes;
   if (usdcIn <= 0 || L <= 0) {
-    return emptyQuote(true, 1, xYes, yNo, zPre, preProbYes, 59_892);
+    return emptyQuote(true, 1, xYes, yNo, zPre, preProbYes, ESTIMATED_CU_SWAP_BUY);
   }
   const feeUsdc = (usdcIn * feeBps) / BPS_DENOMINATOR;
   const netIn = usdcIn - feeUsdc;
@@ -422,7 +444,7 @@ export function quoteBuyNo(
     xYesNew: xNew,
     yNoNew: yNew,
     zNew,
-    estimatedCu: 59_892,
+    estimatedCu: ESTIMATED_CU_SWAP_BUY,
   };
 }
 
@@ -436,7 +458,7 @@ export function quoteSellYes(
 ): SwapQuote {
   const { z: zPre, probYes: preProbYes } = impliedProbFromReserves(xYes, yNo, L);
   if (sharesIn <= 0 || L <= 0) {
-    return emptyQuote(false, 0, xYes, yNo, zPre, preProbYes, 34_572);
+    return emptyQuote(false, 0, xYes, yNo, zPre, preProbYes, ESTIMATED_CU_SWAP_SELL);
   }
   const zNew = clampZ((yNo - xYes - sharesIn) / L);
   const yNew = L * pmAmmG(zNew);
@@ -464,7 +486,7 @@ export function quoteSellYes(
     xYesNew: xNew,
     yNoNew: yNew,
     zNew,
-    estimatedCu: 34_572,
+    estimatedCu: ESTIMATED_CU_SWAP_SELL,
   };
 }
 
@@ -479,7 +501,7 @@ export function quoteSellNo(
   const { z: zPre, probYes: preProbYes } = impliedProbFromReserves(xYes, yNo, L);
   const preProbNo = 1 - preProbYes;
   if (sharesIn <= 0 || L <= 0) {
-    return emptyQuote(false, 1, xYes, yNo, zPre, preProbYes, 34_572);
+    return emptyQuote(false, 1, xYes, yNo, zPre, preProbYes, ESTIMATED_CU_SWAP_SELL);
   }
   const zNew = clampZ((yNo - xYes + sharesIn) / L);
   const xNew = L * pmAmmH(zNew);
@@ -507,7 +529,7 @@ export function quoteSellNo(
     xYesNew: xNew,
     yNoNew: yNew,
     zNew,
-    estimatedCu: 34_572,
+    estimatedCu: ESTIMATED_CU_SWAP_SELL,
   };
 }
 
@@ -612,14 +634,15 @@ export function computePerpMetrics(
   market: Pick<
     MarketAccount,
     'lastProbE9' | 'cumFundingE9' | 'longOiE6' | 'shortOiE6' | 'lActiveE6'
-  >,
+  > & { ewmaMarkProbE9?: bigint },
   maintenanceMarginBps: number = DEFAULT_MAINTENANCE_MARGIN_BPS,
   liquidationBountyBps: number = DEFAULT_LIQUIDATION_BOUNTY_BPS,
 ): PerpPositionMetrics {
+  const effectiveMarkE9 = market.ewmaMarkProbE9 ?? market.lastProbE9;
   const sizeUsdc = Number(pos.sizeE6) / USDC_UNIT;
   const collateralUsdc = Number(pos.collateralE6) / USDC_UNIT;
   const entryProb = Number(pos.entryProbE9) / FP_SCALE_NUM;
-  const markProb = Number(market.lastProbE9) / FP_SCALE_NUM;
+  const markProb = Number(effectiveMarkE9) / FP_SCALE_NUM;
   const hourlyFundingBps = computeHourlyFundingBps(
     Number(market.longOiE6) / USDC_UNIT,
     Number(market.shortOiE6) / USDC_UNIT,
@@ -649,7 +672,7 @@ export function computePerpMetrics(
   }
 
   const sign = pos.direction === PerpDirection.LongYes ? 1n : -1n;
-  const pDiff = BigInt(market.lastProbE9) - BigInt(pos.entryProbE9);
+  const pDiff = BigInt(effectiveMarkE9) - BigInt(pos.entryProbE9);
   const rawPnlE6 = divFloorBigInt(sign * BigInt(pos.sizeE6) * pDiff, BigInt(FP_SCALE_NUM));
 
   const fundingDelta = market.cumFundingE9 - pos.entryCumFundingE9;
@@ -677,12 +700,13 @@ export function computePerpMetrics(
     pos.direction === PerpDirection.LongYes ? entryProb - buffer : entryProb + buffer;
   const liquidationProb = Math.min(1, Math.max(0, rawLiqProb));
 
-  // Bounty = min(2.5% * notional, 50% * max(equity, 0), locked collateral), floor 0
+  // Solvent full-liq bounty: min(nominalBounty, 50% * equity, locked collateral)
+  // Insolvent full-liq bounty (equity <= 0): min(1% * locked collateral, nominalBounty) — matches Rust risk_engine.rs
   const nominalBounty = (sizeUsdc * liquidationBountyBps) / BPS_DENOMINATOR;
   const estimatedKeeperBountyUsdc = isLiquidatable
     ? equityUsdc > 0
       ? Math.min(nominalBounty, equityUsdc * 0.5, collateralUsdc)
-      : 0
+      : Math.min(collateralUsdc * 0.01, nominalBounty)
     : Math.min(nominalBounty, collateralUsdc);
 
   return {
@@ -986,4 +1010,456 @@ export function simulateLvrComparison(params: {
     reductionVsCpmmPct,
     finalShelteredPct: last.shelteredUsdcPct,
   };
+}
+
+// ============================================================================
+// PulsePM v2 Exact BigInt Microstructure & Risk Engine Parity
+// (100% bit-exact mirror of `program/src/{pm_amm_math,risk_engine,processor}.rs`)
+// ============================================================================
+
+function e12ToQ40(vE12: bigint): bigint {
+  return ((vE12 << Q40_SHIFT) + 500_000_000_000n) / 1_000_000_000_000n;
+}
+
+function invNQ40(n: bigint): bigint {
+  return (ONE_Q40 + n / 2n) / n;
+}
+
+const LN2_Q40 = e12ToQ40(693_147_180_560n);
+const INV_LN2_Q40 = e12ToQ40(1_442_695_040_889n);
+const INV_N_Q40: readonly bigint[] = [
+  0n,
+  invNQ40(1n),
+  invNQ40(2n),
+  invNQ40(3n),
+  invNQ40(4n),
+  invNQ40(5n),
+  invNQ40(6n),
+  invNQ40(7n),
+  invNQ40(8n),
+  invNQ40(9n),
+  invNQ40(10n),
+  invNQ40(11n),
+];
+
+function ceilDivBigInt(num: bigint, den: bigint): bigint {
+  if (den <= 0n) throw new Error('DivisionByZero');
+  if (num === 0n) return 0n;
+  return (num - 1n) / den + 1n;
+}
+
+function clampBigInt(v: bigint, lo: bigint, hi: bigint): bigint {
+  if (v < lo) return lo;
+  if (v > hi) return hi;
+  return v;
+}
+
+function absDiffBigInt(a: bigint, b: bigint): bigint {
+  return a >= b ? a - b : b - a;
+}
+
+function saturatingSubBigInt(a: bigint, b: bigint): bigint {
+  return a > b ? a - b : 0n;
+}
+
+/**
+ * Exact BigInt mirror of Rust `pm_amm_math::exp_neg_q40(u_q40)`.
+ * Division-free `exp(-u)` in Q40 binary fixed-point for `u_q40 >= 0`.
+ */
+export function expNegQ40(uQ40: bigint): bigint {
+  if (uQ40 <= 0n) return ONE_Q40;
+  if (uQ40 >= 30n * ONE_Q40) return 0n;
+
+  const k = ((uQ40 + (LN2_Q40 >> 1n)) * INV_LN2_Q40) >> (2n * Q40_SHIFT);
+  if (k >= 45n) return 0n;
+
+  const x = k * LN2_Q40 - uQ40;
+  let acc = ONE_Q40;
+  for (let n = 9; n >= 1; n--) {
+    const ax = (acc * x + HALF_Q40) >> Q40_SHIFT;
+    const term = (ax * INV_N_Q40[n] + HALF_Q40) >> Q40_SHIFT;
+    acc = ONE_Q40 + term;
+  }
+  if (acc <= 0n) return 0n;
+  if (k === 0n) return acc;
+  return (acc + (1n << (k - 1n))) >> k;
+}
+
+/**
+ * Exact BigInt mirror of Rust `risk_engine::compute_ewma_mark_prob`.
+ * Clamps observation time to `min(nowTs, expiryTs)`; when `dt == 0`, returns `ewmaMarkProbE9`
+ * unchanged (`delta == 0` strictly, defeating same-slot flash-swap manipulation).
+ * Computes Q40 exponential decay FIRST toward raw `lastProbE9`, then applies the post-decay
+ * velocity clamp `|newMark - oldMark| <= maxMarkVelE9PerSec * dt` (time-subdivision invariant
+ * against 1-second crank-spam EWMA freeze).
+ */
+export function computeEwmaMarkProb(
+  lastProbE9: bigint,
+  ewmaMarkProbE9: bigint,
+  lastMarkTs: bigint,
+  expiryTs: bigint,
+  nowTs: bigint,
+  ewmaHalfLifeSecs: number | bigint,
+  maxMarkVelE9PerSec: number | bigint,
+): { ewmaMarkProbE9: bigint; lastMarkTs: bigint } {
+  const effTs = nowTs < expiryTs ? nowTs : expiryTs;
+  if (effTs <= lastMarkTs) {
+    return { ewmaMarkProbE9, lastMarkTs };
+  }
+  const dt = effTs - lastMarkTs;
+
+  // 1. Exact Q40 exponential decay FIRST toward raw spot `lastProbE9`:
+  //    decay_q40 = 2^(-dt / half_life) = exp(-dt * ln(2) / half_life).
+  const halfLifeRaw = BigInt(ewmaHalfLifeSecs);
+  const halfLife = halfLifeRaw > 1n ? halfLifeRaw : 1n;
+  const uQ40 = (dt * LN2_Q40) / halfLife;
+  const decayQ40 = expNegQ40(uQ40);
+
+  let rawNew: bigint;
+  if (ewmaMarkProbE9 >= lastProbE9) {
+    const diff = ewmaMarkProbE9 - lastProbE9;
+    const decayed = (diff * decayQ40 + HALF_Q40) >> Q40_SHIFT;
+    rawNew = lastProbE9 + decayed;
+  } else {
+    const diff = lastProbE9 - ewmaMarkProbE9;
+    const decayed = (diff * decayQ40 + HALF_Q40) >> Q40_SHIFT;
+    rawNew = saturatingSubBigInt(lastProbE9, decayed);
+  }
+
+  // 2. Post-decay velocity clamp: |ewma_new - ewma| <= max_vel * dt.
+  const maxStep = BigInt(maxMarkVelE9PerSec) * dt;
+  const lo = saturatingSubBigInt(ewmaMarkProbE9, maxStep);
+  const hi = ewmaMarkProbE9 + maxStep;
+  const clampedNew = clampBigInt(rawNew, lo, hi);
+
+  return {
+    ewmaMarkProbE9: clampBigInt(clampedNew, MIN_PROB_E9_BIGINT, MAX_PROB_E9_BIGINT),
+    lastMarkTs: effTs,
+  };
+}
+
+export interface PerpSkewTransition {
+  oldSkewE6: bigint;
+  newSkewE6: bigint;
+  newLongOiE6: bigint;
+  newShortOiE6: bigint;
+  flipsPolarity: boolean;
+  reducesSkew: boolean;
+  increasesSkew: boolean;
+}
+
+/**
+ * Exact BigInt mirror of Rust `risk_engine::validate_perp_open_risk_caps` skew polarity
+ * classification. Crossing zero (`long - short` flipping sign) NEVER qualifies as skew-reducing.
+ */
+export function classifyPerpSkewTransition(
+  longOiE6: bigint,
+  shortOiE6: bigint,
+  direction: 0 | 1,
+  addSizeE6: bigint,
+): PerpSkewTransition {
+  const oldSkewE6 = absDiffBigInt(longOiE6, shortOiE6);
+  const newLongOiE6 = direction === PerpDirection.LongYes ? longOiE6 + addSizeE6 : longOiE6;
+  const newShortOiE6 = direction === PerpDirection.ShortYes ? shortOiE6 + addSizeE6 : shortOiE6;
+  const oldSigned = longOiE6 - shortOiE6;
+  const newSigned = newLongOiE6 - newShortOiE6;
+  const flipsPolarity =
+    (oldSigned > 0n && newSigned < 0n) || (oldSigned < 0n && newSigned > 0n);
+  const newSkewE6 = absDiffBigInt(newLongOiE6, newShortOiE6);
+  const reducesSkew = !flipsPolarity && newSkewE6 < oldSkewE6;
+  const increasesSkew = !reducesSkew;
+  return {
+    oldSkewE6,
+    newSkewE6,
+    newLongOiE6,
+    newShortOiE6,
+    flipsPolarity,
+    reducesSkew,
+    increasesSkew,
+  };
+}
+
+export interface PerpOpenRiskCapsCheck extends PerpSkewTransition {
+  ok: boolean;
+  reason?: 'ProtocolPaused' | 'AdlModeActive' | 'OiCapExceeded';
+}
+
+/**
+ * Exact BigInt mirror of Rust `risk_engine::validate_perp_open_risk_caps`:
+ * enforces unconditional pause gating, 4*L gross OI cap, non-polarity-flipping skew
+ * reduction, ADL open blocking, 2*L market skew cap, and global net OI insurance cap.
+ */
+export function validatePerpOpenRiskCaps(
+  cfg: Pick<
+    ProtocolConfigAccount,
+    | 'paused'
+    | 'badDebtE6'
+    | 'insuranceVaultUsdc'
+    | 'adlThresholdUsdc'
+    | 'globalNetPerpOiE6'
+    | 'maxSkewInsBps'
+  >,
+  market: Pick<MarketAccount, 'longOiE6' | 'shortOiE6' | 'lActiveE6'>,
+  direction: 0 | 1,
+  addSizeE6: bigint,
+): PerpOpenRiskCapsCheck {
+  const transition = classifyPerpSkewTransition(
+    market.longOiE6,
+    market.shortOiE6,
+    direction,
+    addSizeE6,
+  );
+  if (cfg.paused) {
+    return { ok: false, reason: 'ProtocolPaused', ...transition };
+  }
+  const totalOi = transition.newLongOiE6 + transition.newShortOiE6;
+  const maxTotalOi = market.lActiveE6 * 4n;
+  if (totalOi > maxTotalOi) {
+    return { ok: false, reason: 'OiCapExceeded', ...transition };
+  }
+  if (transition.increasesSkew) {
+    if (isAdlActive(cfg)) {
+      return { ok: false, reason: 'AdlModeActive', ...transition };
+    }
+    const maxMarketSkew = market.lActiveE6 * 2n;
+    if (transition.newSkewE6 > maxMarketSkew) {
+      return { ok: false, reason: 'OiCapExceeded', ...transition };
+    }
+    const newGlobalNetOi =
+      saturatingSubBigInt(cfg.globalNetPerpOiE6, transition.oldSkewE6) + transition.newSkewE6;
+    const maxGlobalNetOi = (cfg.insuranceVaultUsdc * BigInt(cfg.maxSkewInsBps)) / 10_000n;
+    if (newGlobalNetOi > maxGlobalNetOi) {
+      return { ok: false, reason: 'OiCapExceeded', ...transition };
+    }
+  }
+  return { ok: true, ...transition };
+}
+
+/**
+ * Exact BigInt mirror of Rust `risk_engine::compute_dual_fill_prob`.
+ * - `isBuySide = true` (Open Long / Close Short): `min(PROB_MAX, max(spot, ewma) + skew_spread)`
+ * - `isBuySide = false` (Open Short / Close Long): `max(PROB_MIN, min(spot, ewma) - skew_spread)`
+ */
+export function computeDualFillProb(
+  lastProbE9: bigint,
+  ewmaMarkProbE9: bigint,
+  lActiveE6: bigint,
+  isBuySide: boolean,
+  increasesSkew: boolean,
+  newSkewE6: bigint,
+): bigint {
+  let skewSpreadE9 = 0n;
+  if (increasesSkew) {
+    const denom = lActiveE6 > 1n ? lActiveE6 : 1n;
+    const raw = (newSkewE6 * SKEW_SPREAD_SCALE_E9) / denom;
+    skewSpreadE9 = raw < MAX_SKEW_SPREAD_E9 ? raw : MAX_SKEW_SPREAD_E9;
+  }
+
+  if (isBuySide) {
+    const base = lastProbE9 > ewmaMarkProbE9 ? lastProbE9 : ewmaMarkProbE9;
+    const sum = base + skewSpreadE9;
+    return sum < MAX_PROB_E9_BIGINT ? sum : MAX_PROB_E9_BIGINT;
+  } else {
+    const base = lastProbE9 < ewmaMarkProbE9 ? lastProbE9 : ewmaMarkProbE9;
+    const diff = saturatingSubBigInt(base, skewSpreadE9);
+    return diff > MIN_PROB_E9_BIGINT ? diff : MIN_PROB_E9_BIGINT;
+  }
+}
+
+/**
+ * Exact BigInt mirror of Rust `pm_amm_math::compute_dynamic_swap_fee_bps`.
+ * Evaluates post-trade toxicity divergence vs EWMA (1% deadband, up to +100 bps)
+ * plus LVR expiry-decay gamma surcharge (up to +30 bps), capped at `max(baseFeeBps, 150)`.
+ */
+export function computeDynamicSwapFeeBps(
+  baseFeeBps: number,
+  pPostE9: bigint,
+  ewmaMarkProbE9: bigint,
+  lActiveE6: bigint,
+  l0E6: bigint,
+): number {
+  const divE9 = absDiffBigInt(pPostE9, ewmaMarkProbE9);
+  let toxBps = 0n;
+  if (divE9 > 10_000_000n) {
+    const excess = divE9 - 10_000_000n;
+    const rawTox = (excess * 400n) / FP_SCALE;
+    toxBps = rawTox < 100n ? rawTox : 100n;
+  }
+
+  let gammaBps = 0n;
+  if (l0E6 > 0n && lActiveE6 < l0E6) {
+    const decayBps = ((l0E6 - lActiveE6) * 10_000n) / l0E6;
+    gammaBps = (decayBps * 30n) / 10_000n;
+  }
+
+  const base = BigInt(baseFeeBps);
+  const cap = base > BigInt(MAX_DYNAMIC_SWAP_FEE_BPS) ? base : BigInt(MAX_DYNAMIC_SWAP_FEE_BPS);
+  const total = base + toxBps + gammaBps;
+  return Number(total < cap ? total : cap);
+}
+
+/** Returns true when protocol ADL mode is active (`badDebt > 0 || insurance < adlThreshold`). */
+export function isAdlActive(
+  cfg: Pick<ProtocolConfigAccount, 'badDebtE6' | 'insuranceVaultUsdc' | 'adlThresholdUsdc'>,
+): boolean {
+  return cfg.badDebtE6 > 0n || cfg.insuranceVaultUsdc < cfg.adlThresholdUsdc;
+}
+
+export type LiquidationPlan =
+  | {
+      kind: 'Healthy';
+      equityE6: bigint;
+      maintMarginE6: bigint;
+    }
+  | {
+      kind: 'Partial';
+      closeSizeE6: bigint;
+      remainingSizeE6: bigint;
+      chunkPnlE6: bigint;
+      bountyE6: bigint;
+      insPenaltyE6: bigint;
+      newCollateralE6: bigint;
+      postEquityE6: bigint;
+    }
+  | {
+      kind: 'Full';
+      closeSizeE6: bigint;
+      rawPnlE6: bigint;
+      bountyE6: bigint;
+      toInsuranceE6: bigint;
+      badDebtE6: bigint;
+    };
+
+export type LiquidationConfigParams = Partial<
+  Pick<
+    ProtocolConfigAccount,
+    | 'maintenanceMarginBps'
+    | 'liquidationBountyBps'
+    | 'liqInsPenaltyBps'
+    | 'targetPartialMarginBps'
+    | 'insuranceVaultUsdc'
+  >
+>;
+
+/**
+ * Exact BigInt mirror of Rust `risk_engine::plan_active_liquidation`.
+ * Solves closed-form scale-invariant partial close:
+ *   `dS = ceil((m_target * S - 10_000 * E + 20_000) / (m_target - p_r))`
+ * Assumes funding has been settled into `pos.collateralE6`, matching `processor.rs`.
+ */
+export function planActiveLiquidation(
+  pos: Pick<PerpPositionAccount, 'direction' | 'sizeE6' | 'entryProbE9' | 'collateralE6'>,
+  ewmaMarkProbE9: bigint,
+  cfg: LiquidationConfigParams = {},
+): LiquidationPlan {
+  const maintMarginBps = BigInt(cfg.maintenanceMarginBps ?? DEFAULT_MAINTENANCE_MARGIN_BPS);
+  const liqBountyBps = BigInt(cfg.liquidationBountyBps ?? DEFAULT_LIQUIDATION_BOUNTY_BPS);
+  const liqInsPenBps = BigInt(cfg.liqInsPenaltyBps ?? DEFAULT_LIQ_INS_PENALTY_BPS);
+  const mTarget = BigInt(cfg.targetPartialMarginBps ?? DEFAULT_TARGET_PARTIAL_MARGIN_BPS);
+  const insuranceVault = cfg.insuranceVaultUsdc ?? 100_000_000_000n;
+
+  const probDiff =
+    pos.direction === PerpDirection.LongYes
+      ? ewmaMarkProbE9 - pos.entryProbE9
+      : pos.entryProbE9 - ewmaMarkProbE9;
+  const rawPnl = divFloorBigInt(pos.sizeE6 * probDiff, FP_SCALE);
+  const equity = pos.collateralE6 + rawPnl;
+  const maintReq = (pos.sizeE6 * maintMarginBps) / 10_000n;
+
+  if (equity >= maintReq) {
+    return { kind: 'Healthy', equityE6: equity, maintMarginE6: maintReq };
+  }
+
+  const s = pos.sizeE6;
+  const pR = liqBountyBps + liqInsPenBps;
+  const critFloor = ceilDivBigInt(s * pR, 10_000n);
+  const minDouble = MIN_PERP_COLLATERAL_E6 * 2n;
+
+  if (mTarget > pR && equity > critFloor && s > minDouble) {
+    const lhs = mTarget * s;
+    const rhs = 10_000n * equity;
+    if (lhs > rhs) {
+      const num = lhs - rhs + 20_000n;
+      const denom = mTarget - pR;
+      const ds = ceilDivBigInt(num, denom);
+      if (ds > 0n && ds < s) {
+        const sRem = s - ds;
+        if (sRem >= MIN_PERP_COLLATERAL_E6) {
+          const chunkPnl = divFloorBigInt(ds * probDiff, FP_SCALE);
+          const bounty = (ds * liqBountyBps) / 10_000n;
+          const insPen = (ds * liqInsPenBps) / 10_000n;
+
+          let cRem: bigint | null = null;
+          if (chunkPnl <= 0n) {
+            const chunkLoss = -chunkPnl;
+            const totalDeduct = chunkLoss + bounty + insPen;
+            if (pos.collateralE6 >= totalDeduct) {
+              cRem = pos.collateralE6 - totalDeduct;
+            }
+          } else {
+            const gain = chunkPnl < insuranceVault ? chunkPnl : insuranceVault;
+            const cPlus = pos.collateralE6 + gain;
+            const penTotal = bounty + insPen;
+            if (cPlus >= penTotal) {
+              cRem = cPlus - penTotal;
+            }
+          }
+
+          if (cRem !== null && cRem >= MIN_PERP_COLLATERAL_E6) {
+            const remPnl = divFloorBigInt(sRem * probDiff, FP_SCALE);
+            const postEquity = cRem + remPnl;
+            if (postEquity >= 0n && postEquity * 10_000n >= sRem * mTarget) {
+              return {
+                kind: 'Partial',
+                closeSizeE6: ds,
+                remainingSizeE6: sRem,
+                chunkPnlE6: chunkPnl,
+                bountyE6: bounty,
+                insPenaltyE6: insPen,
+                newCollateralE6: cRem,
+                postEquityE6: postEquity,
+              };
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Fallback to 100% full liquidation
+  const nominalBounty = (s * liqBountyBps) / 10_000n;
+  let bounty: bigint;
+  if (equity > 0n) {
+    const halfEq = equity / 2n;
+    const m1 = nominalBounty < halfEq ? nominalBounty : halfEq;
+    bounty = m1 < pos.collateralE6 ? m1 : pos.collateralE6;
+  } else {
+    const onePct = pos.collateralE6 / 100n;
+    bounty = onePct < nominalBounty ? onePct : nominalBounty;
+  }
+  const toInsurance = pos.collateralE6 - bounty;
+  const badDebt = rawPnl < 0n ? saturatingSubBigInt(-rawPnl, toInsurance) : 0n;
+
+  return {
+    kind: 'Full',
+    closeSizeE6: s,
+    rawPnlE6: rawPnl,
+    bountyE6: bounty,
+    toInsuranceE6: toInsurance,
+    badDebtE6: badDebt,
+  };
+}
+
+/**
+ * Exact BigInt mirror of Rust `processor::compute_pending_sheltered_e6`.
+ * Computes unharvested Q40 MasterChef LP swap fees + LVR-sheltered USDC for a `SpotPosition`.
+ */
+export function computePendingShelteredUsdc(
+  spot: Pick<SpotPositionAccount, 'lpShares' | 'shelteredDebtE6'>,
+  market: Pick<MarketAccount, 'accShelteredPerLpQ40' | 'shelteredUsdcE6'>,
+): bigint {
+  if (spot.lpShares <= 0n) return 0n;
+  const accrued = (spot.lpShares * market.accShelteredPerLpQ40) >> Q40_SHIFT;
+  const pending = saturatingSubBigInt(accrued, spot.shelteredDebtE6);
+  return pending < market.shelteredUsdcE6 ? pending : market.shelteredUsdcE6;
 }

@@ -1,6 +1,13 @@
+function normalizeZero(v: number, decimals: number): number {
+  if (!Number.isFinite(v)) return 0;
+  const threshold = 0.5 * 10 ** -decimals;
+  return Math.abs(v) < threshold ? 0 : v;
+}
+
 export function fmtUsd(v: number, decimals = 2): string {
-  const abs = Math.abs(v);
-  const sign = v < 0 ? '-' : '';
+  const clean = normalizeZero(v, decimals);
+  const abs = Math.abs(clean);
+  const sign = clean < 0 ? '-' : '';
   return `${sign}$${abs.toLocaleString('en-US', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
@@ -8,7 +15,9 @@ export function fmtUsd(v: number, decimals = 2): string {
 }
 
 export function fmtCompactUsd(v: number): string {
+  if (!Number.isFinite(v)) return '$0.00';
   const abs = Math.abs(v);
+  if (abs < 0.005) return '$0.00';
   const sign = v < 0 ? '-' : '';
   if (abs >= 1_000_000_000) return `${sign}$${(abs / 1_000_000_000).toFixed(2)}B`;
   if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(2)}M`;
@@ -17,21 +26,26 @@ export function fmtCompactUsd(v: number): string {
 }
 
 export function fmtProb(p: number, decimals = 2): string {
-  return `${(p * 100).toFixed(decimals)}%`;
+  const pct = normalizeZero(p * 100, decimals);
+  return `${pct.toFixed(decimals)}%`;
 }
 
 export function fmtCents(p: number): string {
-  return `${(p * 100).toFixed(1)}¢`;
+  const cents = normalizeZero(p * 100, 1);
+  return `${cents.toFixed(1)}¢`;
 }
 
 export function fmtBps(bps: number, signed = false): string {
-  const prefix = signed && bps > 0 ? '+' : '';
-  return `${prefix}${Math.round(bps)} bps`;
+  const rounded = Number.isFinite(bps) ? Math.round(bps) : 0;
+  const clean = rounded === 0 ? 0 : rounded;
+  const prefix = signed && clean > 0 ? '+' : '';
+  return `${prefix}${clean} bps`;
 }
 
 export function fmtSignedPct(v: number, decimals = 2): string {
-  const prefix = v > 0 ? '+' : '';
-  return `${prefix}${(v * 100).toFixed(decimals)}%`;
+  const pct = normalizeZero(v * 100, decimals);
+  const prefix = pct > 0 ? '+' : '';
+  return `${prefix}${pct.toFixed(decimals)}%`;
 }
 
 export function shortKey(key: string, chars = 4): string {

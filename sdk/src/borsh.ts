@@ -3,22 +3,22 @@ import { PublicKey } from '@solana/web3.js';
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
-/** 8-byte ASCII account type tags (exact match to PROTOCOL_SPEC.md Section 4) */
+/** 8-byte ASCII account type tags (exact match to `program/src/state.rs` v2) */
 export const ACCOUNT_TAGS = {
-  PROTOCOL_CONFIG: 'PPMCFG01',
-  USER_ACCOUNT: 'PPMUSR01',
-  MARKET: 'PPMMKT01',
-  SPOT_POSITION: 'PPMSPT01',
-  PERP_POSITION: 'PPMPRP01',
+  PROTOCOL_CONFIG: 'PPMCFG02',
+  USER_ACCOUNT: 'PPMUSR02',
+  MARKET: 'PPMMKT02',
+  SPOT_POSITION: 'PPMSPT02',
+  PERP_POSITION: 'PPMPRP02',
 } as const;
 
-/** Exact fixed binary byte lengths for each account */
+/** Exact fixed binary byte lengths for all 5 PulsePM v2 PDAs (total = 905 B) */
 export const ACCOUNT_SIZES = {
-  PROTOCOL_CONFIG: 66,
-  USER_ACCOUNT: 73,
-  MARKET: 355,
-  SPOT_POSITION: 97,
-  PERP_POSITION: 123,
+  PROTOCOL_CONFIG: 105,
+  USER_ACCOUNT: 81,
+  MARKET: 475,
+  SPOT_POSITION: 105,
+  PERP_POSITION: 139,
 } as const;
 
 export const MarketStatus = {
@@ -42,19 +42,29 @@ export const PerpDirection = {
 } as const;
 export type PerpDirectionValue = (typeof PerpDirection)[keyof typeof PerpDirection];
 
+/** ProtocolConfig (`PPMCFG02`, 105 bytes) */
 export interface ProtocolConfigAccount {
   tag: string;
   admin: PublicKey;
   marketCount: bigint;
   insuranceVaultUsdc: bigint;
+  totalLockedPerpCollateralE6: bigint;
+  badDebtE6: bigint;
+  adlThresholdUsdc: bigint;
+  globalNetPerpOiE6: bigint;
   swapFeeBps: number;
   perpFeeBps: number;
   maxLeverageX: number;
   maintenanceMarginBps: number;
   liquidationBountyBps: number;
+  liqInsPenaltyBps: number;
+  targetPartialMarginBps: number;
+  maxSkewInsBps: number;
+  paused: boolean;
   bump: number;
 }
 
+/** UserAccount (`PPMUSR02`, 81 bytes) */
 export interface UserAccountData {
   tag: string;
   owner: PublicKey;
@@ -62,9 +72,11 @@ export interface UserAccountData {
   totalFaucetClaimed: bigint;
   totalTrades: bigint;
   totalLiquidations: bigint;
+  totalAdlEvents: bigint;
   bump: number;
 }
 
+/** Market (`PPMMKT02`, 475 bytes) */
 export interface MarketAccount {
   tag: string;
   marketId: bigint;
@@ -95,10 +107,26 @@ export interface MarketAccount {
   oracleSpotE6: bigint;
   oracleFairProbE9: bigint;
   oracleUpdatedTs: bigint;
+  // v2 fields (120 bytes):
+  pythFeedId: Uint8Array;
+  ewmaMarkProbE9: bigint;
+  lastMarkTs: bigint;
+  ewmaHalfLifeSecs: number;
+  maxMarkVelE9PerSec: number;
+  accShelteredPerLpQ40: bigint;
+  totalSwaps: number;
+  totalPerpTrades: number;
+  lastTradeTs: bigint;
+  settledPythConfE6: bigint;
+  settledPythSlot: bigint;
+  unresolvedLosingOiE6: bigint;
+  settlementBountyE6: bigint;
+  // tail fields (offsets 473 and 474):
   status: MarketStatusValue;
   bump: number;
 }
 
+/** SpotPosition (`PPMSPT02`, 105 bytes) */
 export interface SpotPositionAccount {
   tag: string;
   market: PublicKey;
@@ -106,9 +134,11 @@ export interface SpotPositionAccount {
   yesSharesE6: bigint;
   noSharesE6: bigint;
   lpShares: bigint;
+  shelteredDebtE6: bigint;
   bump: number;
 }
 
+/** PerpPosition (`PPMPRP02`, 139 bytes) */
 export interface PerpPositionAccount {
   tag: string;
   market: PublicKey;
@@ -120,18 +150,22 @@ export interface PerpPositionAccount {
   collateralE6: bigint;
   entryCumFundingE9: bigint;
   openedTs: bigint;
+  realizedPnlE6: bigint;
+  partialLiqCount: number;
+  adlCount: number;
   bump: number;
 }
 
 const I128_MIN = -(1n << 127n);
 const I128_MAX = (1n << 127n) - 1n;
+const U128_MAX = (1n << 128n) - 1n;
 const U128_MOD = 1n << 128n;
 const U64_MASK = 0xffffffffffffffffn;
 const SIGN_BIT_64 = 1n << 63n;
 
 /**
  * Zero-Buffer-dependency little-endian Borsh binary writer backed by Uint8Array + DataView.
- * Works identically in Node.js and all modern browsers / Vite bundles.
+ * Works identically in Node.js, Cloudflare Workers, Vercel Edge, and modern browsers.
  */
 export class BinaryWriter {
   private readonly buf: Uint8Array;
@@ -164,6 +198,13 @@ export class BinaryWriter {
     return this;
   }
 
+  writeI32(v: number): this {
+    this.assertSpace(4);
+    this.view.setInt32(this.offset, v | 0, true);
+    this.offset += 4;
+    return this;
+  }
+
   writeU64(v: bigint | number): this {
     this.assertSpace(8);
     const big = typeof v === 'bigint' ? v : BigInt(Math.trunc(v));
@@ -180,6 +221,19 @@ export class BinaryWriter {
     const big = typeof v === 'bigint' ? v : BigInt(Math.trunc(v));
     this.view.setBigInt64(this.offset, big, true);
     this.offset += 8;
+    return this;
+  }
+
+  writeU128(v: bigint): this {
+    this.assertSpace(16);
+    if (v < 0n || v > U128_MAX) {
+      throw new RangeError(`u128 out of range: ${v.toString()}`);
+    }
+    const lo = v & U64_MASK;
+    const hi = (v >> 64n) & U64_MASK;
+    this.view.setBigUint64(this.offset, lo, true);
+    this.view.setBigUint64(this.offset + 8, hi, true);
+    this.offset += 16;
     return this;
   }
 
@@ -285,6 +339,13 @@ export class BinaryReader {
     return v;
   }
 
+  readI32(): number {
+    this.assertAvailable(4);
+    const v = this.view.getInt32(this.offset, true);
+    this.offset += 4;
+    return v;
+  }
+
   readU64(): bigint {
     this.assertAvailable(8);
     const v = this.view.getBigUint64(this.offset, true);
@@ -297,6 +358,14 @@ export class BinaryReader {
     const v = this.view.getBigInt64(this.offset, true);
     this.offset += 8;
     return v;
+  }
+
+  readU128(): bigint {
+    this.assertAvailable(16);
+    const lo = this.view.getBigUint64(this.offset, true);
+    const hi = this.view.getBigUint64(this.offset + 8, true);
+    this.offset += 16;
+    return (hi << 64n) | lo;
   }
 
   readI128(): bigint {
@@ -363,6 +432,82 @@ export function u64ToLeBytes(v: bigint | number): Uint8Array {
   return out;
 }
 
+/** Zero-Buffer hex string (with or without `0x`) to Uint8Array decoder. */
+export function hexToBytes(hex: string): Uint8Array {
+  const clean = hex.startsWith('0x') || hex.startsWith('0X') ? hex.slice(2) : hex;
+  if (clean.length % 2 !== 0) {
+    throw new Error(`Invalid hex string length: ${clean.length}`);
+  }
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    const byte = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+    if (Number.isNaN(byte)) {
+      throw new Error(`Invalid hex byte at index ${i * 2}`);
+    }
+    out[i] = byte;
+  }
+  return out;
+}
+
+/** Zero-Buffer Uint8Array to lowercase hex string encoder. */
+export function bytesToHex(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** Zero-Buffer Base64 encoder (safe across Browser, Edge Workers, and Node). */
+export function encodeBase64(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i];
+    const has1 = i + 1 < bytes.length;
+    const has2 = i + 2 < bytes.length;
+    const b1 = has1 ? bytes[i + 1] : 0;
+    const b2 = has2 ? bytes[i + 2] : 0;
+    const triplet = (b0 << 16) | (b1 << 8) | b2;
+    out += BASE64_CHARS[(triplet >> 18) & 0x3f];
+    out += BASE64_CHARS[(triplet >> 12) & 0x3f];
+    out += has1 ? BASE64_CHARS[(triplet >> 6) & 0x3f] : '=';
+    out += has2 ? BASE64_CHARS[triplet & 0x3f] : '=';
+  }
+  return out;
+}
+
+/** Zero-Buffer Base64 decoder (safe across Browser, Edge Workers, and Node). */
+export function decodeBase64(b64: string): Uint8Array {
+  const clean = b64.replace(/\s+/g, '');
+  if (clean.length === 0) return new Uint8Array(0);
+  if (clean.length % 4 !== 0) {
+    throw new Error(`Invalid base64 length: ${clean.length}`);
+  }
+  let pad = 0;
+  if (clean.endsWith('==')) pad = 2;
+  else if (clean.endsWith('=')) pad = 1;
+
+  const byteLen = (clean.length / 4) * 3 - pad;
+  const out = new Uint8Array(byteLen);
+  let oi = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const c0 = BASE64_CHARS.indexOf(clean[i]);
+    const c1 = BASE64_CHARS.indexOf(clean[i + 1]);
+    const c2 = clean[i + 2] === '=' ? 0 : BASE64_CHARS.indexOf(clean[i + 2]);
+    const c3 = clean[i + 3] === '=' ? 0 : BASE64_CHARS.indexOf(clean[i + 3]);
+    if (c0 < 0 || c1 < 0 || c2 < 0 || c3 < 0) {
+      throw new Error(`Invalid base64 character near index ${i}`);
+    }
+    const triplet = (c0 << 18) | (c1 << 12) | (c2 << 6) | c3;
+    if (oi < byteLen) out[oi++] = (triplet >> 16) & 0xff;
+    if (oi < byteLen) out[oi++] = (triplet >> 8) & 0xff;
+    if (oi < byteLen) out[oi++] = triplet & 0xff;
+  }
+  return out;
+}
+
 const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
 /** Pure zero-dependency Base58 encoder (used for RPC memcmp account discriminator filters). */
@@ -413,24 +558,34 @@ function assertAccountTag(actual: string, expected: string, label: string): void
 }
 
 // ============================================================================
-// Account Encoders & Decoders (All 5 PulsePM Accounts)
+// Account Encoders & Decoders (All 5 PulsePM v2 PDAs: 905 B total)
 // ============================================================================
 
+/** Encode ProtocolConfig (`PPMCFG02`, 105 bytes). */
 export function encodeProtocolConfig(acc: ProtocolConfigAccount): Uint8Array {
   return new BinaryWriter(ACCOUNT_SIZES.PROTOCOL_CONFIG)
     .writeFixedAsciiTag(acc.tag || ACCOUNT_TAGS.PROTOCOL_CONFIG)
     .writePubkey(acc.admin)
     .writeU64(acc.marketCount)
     .writeU64(acc.insuranceVaultUsdc)
+    .writeU64(acc.totalLockedPerpCollateralE6)
+    .writeU64(acc.badDebtE6)
+    .writeU64(acc.adlThresholdUsdc)
+    .writeU64(acc.globalNetPerpOiE6)
     .writeU16(acc.swapFeeBps)
     .writeU16(acc.perpFeeBps)
     .writeU8(acc.maxLeverageX)
     .writeU16(acc.maintenanceMarginBps)
     .writeU16(acc.liquidationBountyBps)
+    .writeU16(acc.liqInsPenaltyBps)
+    .writeU16(acc.targetPartialMarginBps)
+    .writeU16(acc.maxSkewInsBps)
+    .writeU8(acc.paused ? 1 : 0)
     .writeU8(acc.bump)
     .toUint8Array();
 }
 
+/** Decode ProtocolConfig (`PPMCFG02`, 105 bytes). */
 export function decodeProtocolConfig(data: Uint8Array): ProtocolConfigAccount {
   if (data.length < ACCOUNT_SIZES.PROTOCOL_CONFIG) {
     throw new Error(
@@ -445,15 +600,24 @@ export function decodeProtocolConfig(data: Uint8Array): ProtocolConfigAccount {
     admin: r.readPubkey(),
     marketCount: r.readU64(),
     insuranceVaultUsdc: r.readU64(),
+    totalLockedPerpCollateralE6: r.readU64(),
+    badDebtE6: r.readU64(),
+    adlThresholdUsdc: r.readU64(),
+    globalNetPerpOiE6: r.readU64(),
     swapFeeBps: r.readU16(),
     perpFeeBps: r.readU16(),
     maxLeverageX: r.readU8(),
     maintenanceMarginBps: r.readU16(),
     liquidationBountyBps: r.readU16(),
+    liqInsPenaltyBps: r.readU16(),
+    targetPartialMarginBps: r.readU16(),
+    maxSkewInsBps: r.readU16(),
+    paused: r.readU8() !== 0,
     bump: r.readU8(),
   };
 }
 
+/** Encode UserAccount (`PPMUSR02`, 81 bytes). */
 export function encodeUserAccount(acc: UserAccountData): Uint8Array {
   return new BinaryWriter(ACCOUNT_SIZES.USER_ACCOUNT)
     .writeFixedAsciiTag(acc.tag || ACCOUNT_TAGS.USER_ACCOUNT)
@@ -462,10 +626,12 @@ export function encodeUserAccount(acc: UserAccountData): Uint8Array {
     .writeU64(acc.totalFaucetClaimed)
     .writeU64(acc.totalTrades)
     .writeU64(acc.totalLiquidations)
+    .writeU64(acc.totalAdlEvents)
     .writeU8(acc.bump)
     .toUint8Array();
 }
 
+/** Decode UserAccount (`PPMUSR02`, 81 bytes). */
 export function decodeUserAccount(data: Uint8Array): UserAccountData {
   if (data.length < ACCOUNT_SIZES.USER_ACCOUNT) {
     throw new Error(
@@ -482,10 +648,12 @@ export function decodeUserAccount(data: Uint8Array): UserAccountData {
     totalFaucetClaimed: r.readU64(),
     totalTrades: r.readU64(),
     totalLiquidations: r.readU64(),
+    totalAdlEvents: r.readU64(),
     bump: r.readU8(),
   };
 }
 
+/** Encode Market (`PPMMKT02`, 475 bytes). */
 export function encodeMarket(acc: MarketAccount): Uint8Array {
   return new BinaryWriter(ACCOUNT_SIZES.MARKET)
     .writeFixedAsciiTag(acc.tag || ACCOUNT_TAGS.MARKET)
@@ -517,11 +685,25 @@ export function encodeMarket(acc: MarketAccount): Uint8Array {
     .writeU64(acc.oracleSpotE6)
     .writeU64(acc.oracleFairProbE9)
     .writeI64(acc.oracleUpdatedTs)
+    .writeFixedBytes(acc.pythFeedId, 32)
+    .writeU64(acc.ewmaMarkProbE9)
+    .writeI64(acc.lastMarkTs)
+    .writeU32(acc.ewmaHalfLifeSecs)
+    .writeU32(acc.maxMarkVelE9PerSec)
+    .writeU128(acc.accShelteredPerLpQ40)
+    .writeU32(acc.totalSwaps)
+    .writeU32(acc.totalPerpTrades)
+    .writeI64(acc.lastTradeTs)
+    .writeU64(acc.settledPythConfE6)
+    .writeU64(acc.settledPythSlot)
+    .writeU64(acc.unresolvedLosingOiE6)
+    .writeU64(acc.settlementBountyE6)
     .writeU8(acc.status)
     .writeU8(acc.bump)
     .toUint8Array();
 }
 
+/** Decode Market (`PPMMKT02`, 475 bytes). */
 export function decodeMarket(data: Uint8Array): MarketAccount {
   if (data.length < ACCOUNT_SIZES.MARKET) {
     throw new Error(`Market account too small: ${data.length} < ${ACCOUNT_SIZES.MARKET}`);
@@ -559,11 +741,25 @@ export function decodeMarket(data: Uint8Array): MarketAccount {
     oracleSpotE6: r.readU64(),
     oracleFairProbE9: r.readU64(),
     oracleUpdatedTs: r.readI64(),
+    pythFeedId: r.readFixedBytes(32),
+    ewmaMarkProbE9: r.readU64(),
+    lastMarkTs: r.readI64(),
+    ewmaHalfLifeSecs: r.readU32(),
+    maxMarkVelE9PerSec: r.readU32(),
+    accShelteredPerLpQ40: r.readU128(),
+    totalSwaps: r.readU32(),
+    totalPerpTrades: r.readU32(),
+    lastTradeTs: r.readI64(),
+    settledPythConfE6: r.readU64(),
+    settledPythSlot: r.readU64(),
+    unresolvedLosingOiE6: r.readU64(),
+    settlementBountyE6: r.readU64(),
     status: r.readU8() as MarketStatusValue,
     bump: r.readU8(),
   };
 }
 
+/** Encode SpotPosition (`PPMSPT02`, 105 bytes). */
 export function encodeSpotPosition(acc: SpotPositionAccount): Uint8Array {
   return new BinaryWriter(ACCOUNT_SIZES.SPOT_POSITION)
     .writeFixedAsciiTag(acc.tag || ACCOUNT_TAGS.SPOT_POSITION)
@@ -572,10 +768,12 @@ export function encodeSpotPosition(acc: SpotPositionAccount): Uint8Array {
     .writeU64(acc.yesSharesE6)
     .writeU64(acc.noSharesE6)
     .writeU64(acc.lpShares)
+    .writeU64(acc.shelteredDebtE6)
     .writeU8(acc.bump)
     .toUint8Array();
 }
 
+/** Decode SpotPosition (`PPMSPT02`, 105 bytes). */
 export function decodeSpotPosition(data: Uint8Array): SpotPositionAccount {
   if (data.length < ACCOUNT_SIZES.SPOT_POSITION) {
     throw new Error(
@@ -592,10 +790,12 @@ export function decodeSpotPosition(data: Uint8Array): SpotPositionAccount {
     yesSharesE6: r.readU64(),
     noSharesE6: r.readU64(),
     lpShares: r.readU64(),
+    shelteredDebtE6: r.readU64(),
     bump: r.readU8(),
   };
 }
 
+/** Encode PerpPosition (`PPMPRP02`, 139 bytes). */
 export function encodePerpPosition(acc: PerpPositionAccount): Uint8Array {
   return new BinaryWriter(ACCOUNT_SIZES.PERP_POSITION)
     .writeFixedAsciiTag(acc.tag || ACCOUNT_TAGS.PERP_POSITION)
@@ -608,10 +808,14 @@ export function encodePerpPosition(acc: PerpPositionAccount): Uint8Array {
     .writeU64(acc.collateralE6)
     .writeI128(acc.entryCumFundingE9)
     .writeI64(acc.openedTs)
+    .writeI64(acc.realizedPnlE6)
+    .writeU32(acc.partialLiqCount)
+    .writeU32(acc.adlCount)
     .writeU8(acc.bump)
     .toUint8Array();
 }
 
+/** Decode PerpPosition (`PPMPRP02`, 139 bytes). */
 export function decodePerpPosition(data: Uint8Array): PerpPositionAccount {
   if (data.length < ACCOUNT_SIZES.PERP_POSITION) {
     throw new Error(
@@ -632,6 +836,9 @@ export function decodePerpPosition(data: Uint8Array): PerpPositionAccount {
     collateralE6: r.readU64(),
     entryCumFundingE9: r.readI128(),
     openedTs: r.readI64(),
+    realizedPnlE6: r.readI64(),
+    partialLiqCount: r.readU32(),
+    adlCount: r.readU32(),
     bump: r.readU8(),
   };
 }

@@ -8,11 +8,14 @@ pub const FP_SCALE_U128: u128 = 1_000_000_000;
 
 /// Binary fixed-point Q40 scale (`2^40 = 1_099_511_627_776`) for ultra-low-CU Solana SBF math.
 /// Replacing 128-bit runtime divisions with `>> 40` cuts on-chain math CU by >20x!
-const Q40_SHIFT: u32 = 40;
-const ONE_Q40: u128 = 1u128 << Q40_SHIFT;
+pub const Q40_SHIFT: u32 = 40;
+pub const ONE_Q40: u128 = 1u128 << Q40_SHIFT;
 const ONE_Q40_I128: i128 = 1i128 << Q40_SHIFT;
-const HALF_Q40: u128 = 1u128 << (Q40_SHIFT - 1);
+pub const HALF_Q40: u128 = 1u128 << (Q40_SHIFT - 1);
 const HALF_Q40_I128: i128 = 1i128 << (Q40_SHIFT - 1);
+
+/// Maximum dynamic swap fee ceiling (150 bps = 1.50%).
+pub const MAX_DYNAMIC_SWAP_FEE_BPS: u16 = 150;
 
 /// Active probability clamp bounds (`[0.001, 0.999]`).
 pub const PROB_MIN_E9: u64 = 1_000_000;
@@ -34,10 +37,10 @@ const fn inv_n_q40(n: u128) -> i128 {
 const INV_1E9_Q70: i128 = 1_180_591_620_717;
 
 /// Outer solver bracket bound (`±6.0` in Q40).
-const Z_SOLVER_BOUND_Q40: i128 = 6 * ONE_Q40_I128;
+pub const Z_SOLVER_BOUND_Q40: i128 = 6 * ONE_Q40_I128;
 
 /// `ln(2)` and `1/ln(2)` in Q40.
-const LN2_Q40: u128 = e12_to_q40(693_147_180_560);
+pub const LN2_Q40: u128 = e12_to_q40(693_147_180_560);
 const INV_LN2_Q40: u128 = e12_to_q40(1_442_695_040_889);
 
 /// `1 / sqrt(2 * pi)` in Q40.
@@ -137,9 +140,9 @@ fn div_round_i128(num: i128, den: i128) -> i128 {
 }
 
 /// Division-free `exp(-u)` in Q40 binary fixed-point for `u_q40 >= 0`.
-/// Range reduction `u = k * ln(2) + r` (`|r| <= ln(2)/2`), 11-term Horner Taylor with `>> 40`.
+/// Range reduction `u = k * ln(2) + r` (`|r| <= ln(2)/2`), 9-term Horner Taylor with `>> 40`.
 #[inline]
-fn exp_neg_q40(u_q40: u128) -> u128 {
+pub fn exp_neg_q40(u_q40: u128) -> u128 {
     if u_q40 == 0 {
         return ONE_Q40;
     }
@@ -296,37 +299,94 @@ fn g_unit_from_phi_cdf_q40(z_q40: i128, phi_q40: i128, cdf_q40: i128) -> i128 {
     (phi_q40 + z_cdf).max(0)
 }
 
+/// Fused single-evaluation helper: returns `(invariant_f_q40, cdf_q40, z_q40)` in ONE `phi_and_cdf_q40` call.
 #[inline]
-fn g_unit_q40(z_q40: i128) -> i128 {
-    let (phi, cdf) = phi_and_cdf_q40(z_q40);
-    g_unit_from_phi_cdf_q40(z_q40, phi, cdf)
+pub fn eval_f_and_cdf_q40(
+    x_e6: u64,
+    y_e6: u64,
+    l_e6: u64,
+) -> Result<(i128, i128, i128), ProgramError> {
+    let z_q = z_from_reserves_q40(x_e6, y_e6, l_e6)?;
+    let (phi_q, cdf_q) = phi_and_cdf_q40(z_q);
+    let gz = g_unit_from_phi_cdf_q40(z_q, phi_q, cdf_q);
+    let lhs = (l_e6 as i128)
+        .checked_mul(gz)
+        .ok_or(PulseError::MathOverflow)?;
+    let rhs = (y_e6 as i128)
+        .checked_shl(Q40_SHIFT)
+        .ok_or(PulseError::MathOverflow)?;
+    let fq = lhs.checked_sub(rhs).ok_or(PulseError::MathUnderflow)?;
+    Ok((fq, cdf_q, z_q))
 }
 
-/// Exact reserves `(x_yes_e6, y_no_e6)` at `(z_e9, l_e6)`, tightened so
-/// initial invariant `F(x, y; L) in (-1, 0]` micro-units (`|residual| <= 1`).
+/// Exact reserves `(x_yes_e6, y_no_e6)` at `(z_e9, l_e6)`, tightened along the dominant-derivative
+/// coordinate (`x` when `z >= 0`, `y` when `z < 0`) with Q40 plateau-aware stepping so
+/// initial invariant `F(x, y; L) <= 0` strictly even for `$100M+` pools.
 pub fn reserves_from_z_l(z_e9: i128, l_e6: u64) -> Result<(u64, u64), ProgramError> {
     if l_e6 == 0 {
         return Err(PulseError::DivisionByZero.into());
     }
     let z_q = e9_to_q40(z_e9);
     let l = l_e6 as u128;
-    let gy = g_unit_q40(z_q) as u128;
-    let gx = g_unit_q40(-z_q) as u128;
+    let (phi_q, cdf_q) = phi_and_cdf_q40(z_q);
+    let gy = g_unit_from_phi_cdf_q40(z_q, phi_q, cdf_q) as u128;
+    let gx = g_unit_from_phi_cdf_q40(-z_q, phi_q, ONE_Q40_I128 - cdf_q) as u128;
     let y_num = l.checked_mul(gy).ok_or(PulseError::MathOverflow)?;
     let x_num = l.checked_mul(gx).ok_or(PulseError::MathOverflow)?;
     let mut y = u64::try_from((y_num + HALF_Q40) >> Q40_SHIFT)
         .map_err(|_| PulseError::MathOverflow)?;
-    let x = u64::try_from((x_num + HALF_Q40) >> Q40_SHIFT)
+    let mut x = u64::try_from((x_num + HALF_Q40) >> Q40_SHIFT)
         .map_err(|_| PulseError::MathOverflow)?;
-    // Tighten y by ±1 so F(x, y; L) <= 0 with minimal slack (-1 < F <= 0 micro-units).
+
+    let plateau = ceil_div_u64(l, ONE_Q40)?.max(1);
+    let (mut f_cur, mut cdf_cur, _) = eval_f_and_cdf_q40(x, y, l_e6)?;
     let mut steps = 0u8;
-    while invariant_f_q40(x, y, l_e6)? > 0 && steps < 4 {
-        y = y.checked_add(1).ok_or(PulseError::MathOverflow)?;
-        steps += 1;
+
+    if z_q >= 0 {
+        // |dF/dx| = Phi(z) >= 0.5
+        while f_cur > 0 && steps < 8 {
+            let step = ceil_div_u64(f_cur as u128, cdf_cur.max(1) as u128)?.max(plateau);
+            x = x.checked_add(step).ok_or(PulseError::MathOverflow)?;
+            let eval = eval_f_and_cdf_q40(x, y, l_e6)?;
+            f_cur = eval.0;
+            cdf_cur = eval.1;
+            steps += 1;
+        }
+        while plateau == 1 && x > 0 && steps < 8 {
+            let (f_prev, _, _) = eval_f_and_cdf_q40(x - 1, y, l_e6)?;
+            if f_prev <= 0 {
+                x -= 1;
+                f_cur = f_prev;
+                steps += 1;
+            } else {
+                break;
+            }
+        }
+    } else {
+        // |dF/dy| = Phi(-z) > 0.5
+        while f_cur > 0 && steps < 8 {
+            let one_minus_cdf = (ONE_Q40_I128 - cdf_cur).max(1) as u128;
+            let step = ceil_div_u64(f_cur as u128, one_minus_cdf)?.max(1);
+            y = y.checked_add(step).ok_or(PulseError::MathOverflow)?;
+            let eval = eval_f_and_cdf_q40(x, y, l_e6)?;
+            f_cur = eval.0;
+            cdf_cur = eval.1;
+            steps += 1;
+        }
+        while plateau == 1 && y > 0 && steps < 8 {
+            let (f_prev, _, _) = eval_f_and_cdf_q40(x, y - 1, l_e6)?;
+            if f_prev <= 0 {
+                y -= 1;
+                f_cur = f_prev;
+                steps += 1;
+            } else {
+                break;
+            }
+        }
     }
-    while y > 0 && invariant_f_q40(x, y - 1, l_e6)? <= 0 && steps < 4 {
-        y -= 1;
-        steps += 1;
+
+    if f_cur > 0 {
+        return Err(PulseError::SolverDidNotConverge.into());
     }
     Ok((x, y))
 }
@@ -355,17 +415,8 @@ pub fn z_from_reserves(x_e6: u64, y_e6: u64, l_e6: u64) -> Result<i128, ProgramE
 /// `F(x, y; L) = L * g((y - x)/L) - (y << 40)`.
 /// Strictly decreasing in BOTH `x` and `y`: `F <= 0` means pool holds >= curve reserves.
 #[inline]
-fn invariant_f_q40(x_e6: u64, y_e6: u64, l_e6: u64) -> Result<i128, ProgramError> {
-    let z_q = z_from_reserves_q40(x_e6, y_e6, l_e6)?;
-    let gz = g_unit_q40(z_q);
-    let lhs = (l_e6 as i128)
-        .checked_mul(gz)
-        .ok_or(PulseError::MathOverflow)?;
-    let rhs = (y_e6 as i128)
-        .checked_shl(Q40_SHIFT)
-        .ok_or(PulseError::MathOverflow)?;
-    lhs.checked_sub(rhs)
-        .ok_or_else(|| PulseError::MathUnderflow.into())
+pub fn invariant_f_q40(x_e6: u64, y_e6: u64, l_e6: u64) -> Result<i128, ProgramError> {
+    Ok(eval_f_and_cdf_q40(x_e6, y_e6, l_e6)?.0)
 }
 
 /// Evaluate Paradigm pm-AMM invariant residual in micro-units:
@@ -381,30 +432,28 @@ pub fn invariant_residual_e6(x_e6: u64, y_e6: u64, l_e6: u64) -> Result<i128, Pr
 const G_NEG_6_Q40: i128 = 160;
 const G_POS_6_Q40: i128 = 6 * ONE_Q40_I128 + 200;
 
-/// Solve `g(z) = target_unit_q40` in Q40 via safeguarded Newton-Raphson + bisection.
-/// Converges in 4–6 iterations; subsequent direct integer refinement pins reserves to <= 1 micro-unit.
-fn solve_g_inverse_q40(target_scaled_q40: i128, l_e6: u64) -> Result<i128, ProgramError> {
+/// Convexity-bracketed warm-start solver for `g(z) = target_scaled_q40 / L` in Q40.
+/// Safeguarded Newton-Raphson + bisection fallback returning best iterate `z.clamp(lo, hi)`.
+pub fn solve_g_inverse_q40_warm(
+    target_scaled_q40: i128,
+    l_e6: u64,
+    lo_in: i128,
+    hi_in: i128,
+    z_hint: i128,
+) -> Result<i128, ProgramError> {
     if l_e6 == 0 {
         return Err(PulseError::DivisionByZero.into());
     }
-    let l = l_e6 as i128;
-    let target_unit = div_round_i128(target_scaled_q40, l);
-
+    let target_unit = div_round_i128(target_scaled_q40, l_e6 as i128);
     if target_unit < G_NEG_6_Q40 || target_unit > G_POS_6_Q40 {
         return Err(PulseError::ProbabilityOutOfBounds.into());
     }
 
-    let mut lo: i128 = -Z_SOLVER_BOUND_Q40;
-    let mut hi: i128 = Z_SOLVER_BOUND_Q40;
+    let mut lo = lo_in.clamp(-Z_SOLVER_BOUND_Q40, Z_SOLVER_BOUND_Q40);
+    let mut hi = hi_in.clamp(lo, Z_SOLVER_BOUND_Q40);
+    let mut z = z_hint.clamp(lo, hi);
 
-    // Asymptotic initial guess: g(z) ~= z for z > 0.4, else 0.
-    let mut z = if target_unit > (4 * ONE_Q40_I128) / 10 {
-        target_unit.clamp(lo + 1, hi - 1)
-    } else {
-        0
-    };
-
-    for _ in 0..10 {
+    for _ in 0..14 {
         let (phi_q, cdf_q) = phi_and_cdf_q40(z);
         let g_z = g_unit_from_phi_cdf_q40(z, phi_q, cdf_q);
         let diff = g_z - target_unit;
@@ -418,16 +467,16 @@ fn solve_g_inverse_q40(target_scaled_q40: i128, l_e6: u64) -> Result<i128, Progr
             hi = z;
         }
         if hi - lo <= 1_024 {
-            return Ok(lo);
+            return Ok(lo + ((hi - lo) >> 1));
         }
 
         let mut next_z = lo + ((hi - lo) >> 1);
-        if cdf_q > 1_000_000 {
+        if cdf_q > 64_000 {
             let step = (diff << Q40_SHIFT) / cdf_q;
-            if step.abs() <= 1_024 {
-                return Ok((z - step).clamp(lo, hi));
-            }
             let cand = z - step;
+            if step.abs() <= 1_024 && cand >= lo && cand <= hi {
+                return Ok(cand);
+            }
             if cand > lo && cand < hi {
                 next_z = cand;
             }
@@ -435,7 +484,7 @@ fn solve_g_inverse_q40(target_scaled_q40: i128, l_e6: u64) -> Result<i128, Progr
         z = next_z;
     }
 
-    Ok(lo)
+    Ok(z.clamp(lo, hi))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -445,6 +494,138 @@ pub struct SwapQuote {
     pub y_new_e6: u64,
     pub z_new_e9: i128,
     pub prob_new_e9: u64,
+}
+
+/// Warm-started Buy YES (`net_usdc_in_e6` after fee -> `(SwapQuote, z_post_q40)`).
+/// Uses fused `eval_f_and_cdf_q40`, convexity-bracketed `solve_g_inverse_q40_warm`,
+/// plateau-aware polish, and fail-closed `F(x_new, y_new; L) <= f_target` verification.
+#[allow(clippy::too_many_arguments)]
+pub fn quote_buy_yes_warm(
+    x_e6: u64,
+    y_e6: u64,
+    l_e6: u64,
+    net_usdc_in_e6: u64,
+    f_target: i128,
+    lo_z_q: i128,
+    hi_z_q: i128,
+    z_hint_q: i128,
+) -> Result<(SwapQuote, i128), ProgramError> {
+    if net_usdc_in_e6 == 0 {
+        return Err(PulseError::ZeroAmount.into());
+    }
+    let y_new = y_e6
+        .checked_add(net_usdc_in_e6)
+        .ok_or(PulseError::MathOverflow)?;
+
+    let y_q = (y_new as i128)
+        .checked_shl(Q40_SHIFT)
+        .ok_or(PulseError::MathOverflow)?;
+    let target_lg = y_q
+        .checked_add(f_target)
+        .ok_or(PulseError::MathUnderflow)?;
+    let z_new_q = solve_g_inverse_q40_warm(target_lg, l_e6, lo_z_q, hi_z_q, z_hint_q)?;
+
+    let lz = (l_e6 as i128)
+        .checked_mul(z_new_q)
+        .ok_or(PulseError::MathOverflow)?;
+    let x_scaled = y_q.checked_sub(lz).ok_or(PulseError::MathUnderflow)?;
+    let mut x_new = if x_scaled <= 0 {
+        0u64
+    } else {
+        u64::try_from(((x_scaled as u128) + ONE_Q40 - 1) >> Q40_SHIFT)
+            .map_err(|_| PulseError::MathOverflow)?
+    };
+
+    let plateau = ceil_div_u64(l_e6 as u128, ONE_Q40)?.max(1);
+    let (mut f_cur, mut cdf_cur, mut z_cur) = eval_f_and_cdf_q40(x_new, y_new, l_e6)?;
+
+    // Fused integer Newton refinement (dF/dx = -Phi(z)) with 1 phi_and_cdf call per step.
+    for _ in 0..4 {
+        let excess = f_cur - f_target;
+        if cdf_cur < 64_000 {
+            break;
+        }
+        let mut dx = excess / cdf_cur;
+        if dx == 0 {
+            break;
+        }
+        if dx > 0 && (dx as u64) < plateau {
+            dx = plateau as i128;
+        }
+        let next = (x_new as i128)
+            .checked_add(dx)
+            .ok_or(PulseError::MathOverflow)?;
+        let next_u64 = if next < 0 {
+            0u64
+        } else {
+            u64::try_from(next).map_err(|_| PulseError::MathOverflow)?
+        };
+        if next_u64 == x_new {
+            break;
+        }
+        x_new = next_u64;
+        let eval = eval_f_and_cdf_q40(x_new, y_new, l_e6)?;
+        f_cur = eval.0;
+        cdf_cur = eval.1;
+        z_cur = eval.2;
+    }
+
+    let mut steps = 0u8;
+    while f_cur > f_target && steps < 8 {
+        let excess_pos = (f_cur - f_target) as u128;
+        let step = if cdf_cur > 64_000 {
+            ceil_div_u64(excess_pos, cdf_cur as u128)?.max(plateau)
+        } else {
+            plateau
+        };
+        x_new = x_new.checked_add(step).ok_or(PulseError::MathOverflow)?;
+        let eval = eval_f_and_cdf_q40(x_new, y_new, l_e6)?;
+        f_cur = eval.0;
+        cdf_cur = eval.1;
+        z_cur = eval.2;
+        steps += 1;
+    }
+    while plateau == 1 && x_new > 0 && steps < 8 {
+        let (f_prev, cdf_prev, z_prev) = eval_f_and_cdf_q40(x_new - 1, y_new, l_e6)?;
+        if f_prev <= f_target {
+            x_new -= 1;
+            f_cur = f_prev;
+            cdf_cur = cdf_prev;
+            z_cur = z_prev;
+            steps += 1;
+        } else {
+            break;
+        }
+    }
+
+    if f_cur > f_target {
+        return Err(PulseError::SolverDidNotConverge.into());
+    }
+
+    let x_plus_in = x_e6
+        .checked_add(net_usdc_in_e6)
+        .ok_or(PulseError::MathOverflow)?;
+    if x_new >= x_plus_in {
+        return Err(PulseError::ZeroOutput.into());
+    }
+    let yes_out = x_plus_in - x_new;
+
+    let z_post = q40_to_e9(z_cur);
+    if z_post > Z_MAX_E9 || z_post < -Z_MAX_E9 {
+        return Err(PulseError::ProbabilityOutOfBounds.into());
+    }
+    let prob_new = (q40_to_e9(cdf_cur) as u64).clamp(PROB_MIN_E9, PROB_MAX_E9);
+
+    Ok((
+        SwapQuote {
+            amount_out_e6: yes_out,
+            x_new_e6: x_new,
+            y_new_e6: y_new,
+            z_new_e9: z_post,
+            prob_new_e9: prob_new,
+        },
+        z_cur,
+    ))
 }
 
 /// Quote Buy YES (`net_usdc_in_e6` after fee -> `yes_out_e6`).
@@ -459,84 +640,150 @@ pub fn quote_buy_yes(
     if net_usdc_in_e6 == 0 {
         return Err(PulseError::ZeroAmount.into());
     }
-    let f_target = invariant_f_q40(x_e6, y_e6, l_e6)?.min(0);
-    let y_new = y_e6
+    let (f_pre, _, z_pre_q) = eval_f_and_cdf_q40(x_e6, y_e6, l_e6)?;
+    let f_target = f_pre.min(0);
+    let lo_z_q = if f_pre <= 0 {
+        (z_pre_q - 16).max(-Z_SOLVER_BOUND_Q40)
+    } else {
+        -Z_SOLVER_BOUND_Q40
+    };
+    let (q, _) = quote_buy_yes_warm(
+        x_e6,
+        y_e6,
+        l_e6,
+        net_usdc_in_e6,
+        f_target,
+        lo_z_q,
+        Z_SOLVER_BOUND_Q40,
+        z_pre_q,
+    )?;
+    Ok(q)
+}
+
+/// Warm-started Buy NO (`net_usdc_in_e6` after fee -> `(SwapQuote, w_post_q40)` where `w = -z`).
+/// Exact symmetric counterpart to `quote_buy_yes_warm` using `h(z) = g(-z)`.
+#[allow(clippy::too_many_arguments)]
+pub fn quote_buy_no_warm(
+    x_e6: u64,
+    y_e6: u64,
+    l_e6: u64,
+    net_usdc_in_e6: u64,
+    f_target: i128,
+    lo_w_q: i128,
+    hi_w_q: i128,
+    w_hint_q: i128,
+) -> Result<(SwapQuote, i128), ProgramError> {
+    if net_usdc_in_e6 == 0 {
+        return Err(PulseError::ZeroAmount.into());
+    }
+    let x_new = x_e6
         .checked_add(net_usdc_in_e6)
         .ok_or(PulseError::MathOverflow)?;
 
-    let y_q = (y_new as i128)
+    let x_q = (x_new as i128)
         .checked_shl(Q40_SHIFT)
         .ok_or(PulseError::MathOverflow)?;
-    let target_lg = y_q
+    let target_lg = x_q
         .checked_add(f_target)
         .ok_or(PulseError::MathUnderflow)?;
-    let z_new_q = solve_g_inverse_q40(target_lg, l_e6)?;
+    let w_new_q = solve_g_inverse_q40_warm(target_lg, l_e6, lo_w_q, hi_w_q, w_hint_q)?;
 
-    let lz = (l_e6 as i128)
-        .checked_mul(z_new_q)
+    let lw = (l_e6 as i128)
+        .checked_mul(w_new_q)
         .ok_or(PulseError::MathOverflow)?;
-    let x_scaled = y_q.checked_sub(lz).ok_or(PulseError::MathUnderflow)?;
-    let mut x_new = if x_scaled <= 0 {
+    let y_scaled = x_q.checked_sub(lw).ok_or(PulseError::MathUnderflow)?;
+    let mut y_new = if y_scaled <= 0 {
         0u64
     } else {
-        u64::try_from(((x_scaled as u128) + ONE_Q40 - 1) >> Q40_SHIFT)
+        u64::try_from(((y_scaled as u128) + ONE_Q40 - 1) >> Q40_SHIFT)
             .map_err(|_| PulseError::MathOverflow)?
     };
 
-    // One direct integer Newton correction (dF/dx = -Phi(z)) + 1..4 micro-unit fine polish
-    // guarantees F(x_new, y_new; L) <= f_target with |residual| <= 1 even on $1M+ pools at P=0.01/0.99!
+    let plateau = ceil_div_u64(l_e6 as u128, ONE_Q40)?.max(1);
+    let (mut f_cur, mut cdf_cur, mut z_cur) = eval_f_and_cdf_q40(x_new, y_new, l_e6)?;
+
+    // Fused integer Newton refinement (dF/dy = -Phi(-z)) with 1 phi_and_cdf call per step.
     for _ in 0..4 {
-        let f_cur = invariant_f_q40(x_new, y_new, l_e6)?;
         let excess = f_cur - f_target;
-        let z_cur = z_from_reserves_q40(x_new, y_new, l_e6)?;
-        let (_, cdf_cur) = phi_and_cdf_q40(z_cur);
-        if cdf_cur < 1_000_000 {
+        let one_minus_cdf = ONE_Q40_I128 - cdf_cur;
+        if one_minus_cdf < 64_000 {
             break;
         }
-        let dx = excess / cdf_cur;
-        if dx == 0 {
+        let dy = excess / one_minus_cdf;
+        if dy == 0 {
             break;
         }
-        let next = (x_new as i128).checked_add(dx).ok_or(PulseError::MathOverflow)?;
-        if next < 0 {
-            x_new = 0;
+        let next = (y_new as i128)
+            .checked_add(dy)
+            .ok_or(PulseError::MathOverflow)?;
+        let next_u64 = if next < 0 {
+            0u64
+        } else {
+            u64::try_from(next).map_err(|_| PulseError::MathOverflow)?
+        };
+        if next_u64 == y_new {
             break;
         }
-        x_new = u64::try_from(next).map_err(|_| PulseError::MathOverflow)?;
-    }
-    let mut steps = 0u8;
-    while invariant_f_q40(x_new, y_new, l_e6)? > f_target && steps < 8 {
-        x_new = x_new.checked_add(1).ok_or(PulseError::MathOverflow)?;
-        steps += 1;
-    }
-    while x_new > 0 && invariant_f_q40(x_new - 1, y_new, l_e6)? <= f_target && steps < 8 {
-        x_new -= 1;
-        steps += 1;
+        y_new = next_u64;
+        let eval = eval_f_and_cdf_q40(x_new, y_new, l_e6)?;
+        f_cur = eval.0;
+        cdf_cur = eval.1;
+        z_cur = eval.2;
     }
 
-    let x_plus_in = x_e6
+    let mut steps = 0u8;
+    while f_cur > f_target && steps < 8 {
+        let excess_pos = (f_cur - f_target) as u128;
+        let one_minus_cdf = (ONE_Q40_I128 - cdf_cur).max(1) as u128;
+        let step = ceil_div_u64(excess_pos, one_minus_cdf)?.max(1);
+        y_new = y_new.checked_add(step).ok_or(PulseError::MathOverflow)?;
+        let eval = eval_f_and_cdf_q40(x_new, y_new, l_e6)?;
+        f_cur = eval.0;
+        cdf_cur = eval.1;
+        z_cur = eval.2;
+        steps += 1;
+    }
+    while plateau == 1 && y_new > 0 && steps < 8 {
+        let (f_prev, cdf_prev, z_prev) = eval_f_and_cdf_q40(x_new, y_new - 1, l_e6)?;
+        if f_prev <= f_target {
+            y_new -= 1;
+            f_cur = f_prev;
+            cdf_cur = cdf_prev;
+            z_cur = z_prev;
+            steps += 1;
+        } else {
+            break;
+        }
+    }
+
+    if f_cur > f_target {
+        return Err(PulseError::SolverDidNotConverge.into());
+    }
+
+    let y_plus_in = y_e6
         .checked_add(net_usdc_in_e6)
         .ok_or(PulseError::MathOverflow)?;
-    if x_new >= x_plus_in {
+    if y_new >= y_plus_in {
         return Err(PulseError::ZeroOutput.into());
     }
-    let yes_out = x_plus_in - x_new;
+    let no_out = y_plus_in - y_new;
 
-    let z_post_q = z_from_reserves_q40(x_new, y_new, l_e6)?;
-    let z_post = q40_to_e9(z_post_q);
+    let z_post = q40_to_e9(z_cur);
     if z_post > Z_MAX_E9 || z_post < -Z_MAX_E9 {
         return Err(PulseError::ProbabilityOutOfBounds.into());
     }
-    let (_, cdf_q) = phi_and_cdf_q40(z_post_q);
-    let prob_new = (q40_to_e9(cdf_q) as u64).clamp(PROB_MIN_E9, PROB_MAX_E9);
+    let prob_new = (q40_to_e9(cdf_cur) as u64).clamp(PROB_MIN_E9, PROB_MAX_E9);
 
-    Ok(SwapQuote {
-        amount_out_e6: yes_out,
-        x_new_e6: x_new,
-        y_new_e6: y_new,
-        z_new_e9: z_post,
-        prob_new_e9: prob_new,
-    })
+    Ok((
+        SwapQuote {
+            amount_out_e6: no_out,
+            x_new_e6: x_new,
+            y_new_e6: y_new,
+            z_new_e9: z_post,
+            prob_new_e9: prob_new,
+        },
+        -z_cur,
+    ))
 }
 
 /// Quote Buy NO (`net_usdc_in_e6` after fee -> `no_out_e6`).
@@ -550,84 +797,25 @@ pub fn quote_buy_no(
     if net_usdc_in_e6 == 0 {
         return Err(PulseError::ZeroAmount.into());
     }
-    let f_target = invariant_f_q40(x_e6, y_e6, l_e6)?.min(0);
-    let x_new = x_e6
-        .checked_add(net_usdc_in_e6)
-        .ok_or(PulseError::MathOverflow)?;
-
-    let x_q = (x_new as i128)
-        .checked_shl(Q40_SHIFT)
-        .ok_or(PulseError::MathOverflow)?;
-    let target_lg = x_q
-        .checked_add(f_target)
-        .ok_or(PulseError::MathUnderflow)?;
-    let w_new_q = solve_g_inverse_q40(target_lg, l_e6)?;
-
-    let lw = (l_e6 as i128)
-        .checked_mul(w_new_q)
-        .ok_or(PulseError::MathOverflow)?;
-    let y_scaled = x_q.checked_sub(lw).ok_or(PulseError::MathUnderflow)?;
-    let mut y_new = if y_scaled <= 0 {
-        0u64
+    let (f_pre, _, z_pre_q) = eval_f_and_cdf_q40(x_e6, y_e6, l_e6)?;
+    let f_target = f_pre.min(0);
+    let w_pre_q = -z_pre_q;
+    let lo_w_q = if f_pre <= 0 {
+        (w_pre_q - 16).max(-Z_SOLVER_BOUND_Q40)
     } else {
-        u64::try_from(((y_scaled as u128) + ONE_Q40 - 1) >> Q40_SHIFT)
-            .map_err(|_| PulseError::MathOverflow)?
+        -Z_SOLVER_BOUND_Q40
     };
-
-    // One direct integer Newton correction (dF/dy = -Phi(-z)) + 1..4 micro-unit fine polish.
-    for _ in 0..4 {
-        let f_cur = invariant_f_q40(x_new, y_new, l_e6)?;
-        let excess = f_cur - f_target;
-        let z_cur = z_from_reserves_q40(x_new, y_new, l_e6)?;
-        let (_, cdf_cur) = phi_and_cdf_q40(z_cur);
-        let one_minus_cdf = ONE_Q40_I128 - cdf_cur;
-        if one_minus_cdf < 1_000_000 {
-            break;
-        }
-        let dy = excess / one_minus_cdf;
-        if dy == 0 {
-            break;
-        }
-        let next = (y_new as i128).checked_add(dy).ok_or(PulseError::MathOverflow)?;
-        if next < 0 {
-            y_new = 0;
-            break;
-        }
-        y_new = u64::try_from(next).map_err(|_| PulseError::MathOverflow)?;
-    }
-    let mut steps = 0u8;
-    while invariant_f_q40(x_new, y_new, l_e6)? > f_target && steps < 8 {
-        y_new = y_new.checked_add(1).ok_or(PulseError::MathOverflow)?;
-        steps += 1;
-    }
-    while y_new > 0 && invariant_f_q40(x_new, y_new - 1, l_e6)? <= f_target && steps < 8 {
-        y_new -= 1;
-        steps += 1;
-    }
-
-    let y_plus_in = y_e6
-        .checked_add(net_usdc_in_e6)
-        .ok_or(PulseError::MathOverflow)?;
-    if y_new >= y_plus_in {
-        return Err(PulseError::ZeroOutput.into());
-    }
-    let no_out = y_plus_in - y_new;
-
-    let z_post_q = z_from_reserves_q40(x_new, y_new, l_e6)?;
-    let z_post = q40_to_e9(z_post_q);
-    if z_post > Z_MAX_E9 || z_post < -Z_MAX_E9 {
-        return Err(PulseError::ProbabilityOutOfBounds.into());
-    }
-    let (_, cdf_q) = phi_and_cdf_q40(z_post_q);
-    let prob_new = (q40_to_e9(cdf_q) as u64).clamp(PROB_MIN_E9, PROB_MAX_E9);
-
-    Ok(SwapQuote {
-        amount_out_e6: no_out,
-        x_new_e6: x_new,
-        y_new_e6: y_new,
-        z_new_e9: z_post,
-        prob_new_e9: prob_new,
-    })
+    let (q, _) = quote_buy_no_warm(
+        x_e6,
+        y_e6,
+        l_e6,
+        net_usdc_in_e6,
+        f_target,
+        lo_w_q,
+        Z_SOLVER_BOUND_Q40,
+        w_pre_q,
+    )?;
+    Ok(q)
 }
 
 /// O(1) closed-form Sell YES (`shares_in_e6` -> `gross_usdc_out_e6` before fee).
@@ -762,6 +950,7 @@ pub fn quote_sell_no(
 }
 
 /// Compute dynamic `pm-AMM` target liquidity `L_target(t) = L_0 * sqrt(tau / T_total)`.
+/// Overflow-safe for any `i64` duration (normalizes `rem` & `total_dur` before `<< 80`).
 pub fn compute_dynamic_l_target(
     l0_e6: u64,
     open_ts: i64,
@@ -770,13 +959,22 @@ pub fn compute_dynamic_l_target(
     now_ts: i64,
 ) -> Result<u64, ProgramError> {
     let min_tau = min_tau_secs.max(1);
-    let total_dur = expiry_ts.saturating_sub(open_ts).max(min_tau) as u128;
+    let total_dur_i64 = expiry_ts.saturating_sub(open_ts).max(min_tau);
+    let total_dur = total_dur_i64 as u128;
     let rem = expiry_ts
         .saturating_sub(now_ts)
-        .clamp(min_tau, total_dur as i64) as u128;
+        .clamp(min_tau, total_dur_i64) as u128;
 
-    // ratio in Q80 -> isqrt gives sqrt(tau/T) in Q40 (zero trailing division!)
-    let ratio_q80 = (rem << 80) / total_dur;
+    // Shift-safe Q80 ratio -> isqrt gives sqrt(tau/T) in Q40 without u128 << 80 overflow.
+    let rem_bits = 128u32.saturating_sub(rem.leading_zeros());
+    let ratio_q80 = if rem_bits <= 48 {
+        (rem << 80) / total_dur
+    } else {
+        let down = rem_bits - 48;
+        let rem_s = rem >> down;
+        let tot_s = (total_dur >> down).max(1);
+        (rem_s << 80) / tot_s
+    };
     let sqrt_ratio_q40 = isqrt_u128(ratio_q80);
 
     let l_target = ((l0_e6 as u128)
@@ -785,4 +983,35 @@ pub fn compute_dynamic_l_target(
         >> Q40_SHIFT;
 
     Ok((l_target as u64).max(1))
+}
+
+/// Dynamic gamma & toxicity swap fee evaluated strictly on POST-trade probability `p_post_e9`
+/// vs `ewma_mark_prob_e9`, plus LVR expiry-decay surcharge as `l_active_e6 / l0_e6` declines.
+/// Safely capped at `max(base_fee_bps, MAX_DYNAMIC_SWAP_FEE_BPS)` (150 bps for standard configs).
+pub fn compute_dynamic_swap_fee_bps(
+    base_fee_bps: u16,
+    p_post_e9: u64,
+    ewma_mark_prob_e9: u64,
+    l_active_e6: u64,
+    l0_e6: u64,
+) -> u16 {
+    let div_e9 = p_post_e9.abs_diff(ewma_mark_prob_e9) as u128;
+    // 1.0% deadband around EWMA so equilibrium retail swaps pay exact base fee;
+    // above 1.0%, toxic sweeps pay up to +100 bps proportional to post-trade dislocation.
+    let tox_bps = if div_e9 > 10_000_000 {
+        let excess = div_e9 - 10_000_000;
+        ((excess * 400) / FP_SCALE_U128).min(100)
+    } else {
+        0
+    };
+    // LVR expiry-decay gamma surcharge (0..30 bps as l_active / l0 approaches 0).
+    let gamma_bps = if l0_e6 > 0 && l_active_e6 < l0_e6 {
+        let decay_bps = (((l0_e6 - l_active_e6) as u128) * 10_000) / (l0_e6 as u128);
+        (decay_bps * 30) / 10_000
+    } else {
+        0
+    };
+    let cap = (base_fee_bps as u128).max(MAX_DYNAMIC_SWAP_FEE_BPS as u128);
+    let total = (base_fee_bps as u128) + tox_bps + gamma_bps;
+    total.min(cap) as u16
 }

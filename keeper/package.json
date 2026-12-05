@@ -1,7 +1,7 @@
 {
   "name": "@pulsepm/keeper",
-  "version": "1.0.0",
-  "description": "PulsePM Permissionless Devnet Keeper: Live Mainnet Jupiter/Binance Perps Oracle Crank & 2.5% Bounty Perp Liquidator",
+  "version": "2.0.0",
+  "description": "PulsePM v2 Permissionless Keeper: Decoupled Pyth/Jupiter/Binance Oracle Crank, Closed-Form Partial & Full Liquidator, Permissionless Pyth Settlement, Post-Resolution Loser Sweeper & Multi-Round ADL Engine",
   "type": "module",
   "bin": {
     "pulsepm-keeper": "./dist/index.js"
@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test tests/*.test.ts",
     "once": "node dist/index.js --once",
     "daemon": "node dist/index.js --daemon",
     "dry-run": "node dist/index.js --once --dry-run"

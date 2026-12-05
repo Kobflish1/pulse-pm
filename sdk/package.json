@@ -1,7 +1,7 @@
 {
   "name": "@pulsepm/sdk",
-  "version": "1.0.0",
-  "description": "PulsePM TypeScript SDK: Browser & Node-safe Borsh codecs, PDAs, Paradigm Dynamic pm-AMM math, and live Mainnet Perps-to-Prediction Black-Scholes dislocation engine",
+  "version": "2.0.0",
+  "description": "PulsePM v2 TypeScript SDK: Browser & Edge-safe Borsh codecs (PPM*02), PDAs, 17-instruction builders, zero-copy Pyth PriceUpdateV2 decoder, PPMEVT02 event indexer, Dynamic pm-AMM/EWMA/partial-liq math, and Black-Scholes digital gamma dislocation engine",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

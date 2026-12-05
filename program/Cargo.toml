@@ -8,6 +8,8 @@ description = "PulsePM — Perp-Calibrated Dynamic pm-AMM + 5x Leveraged Predict
 crate-type = ["cdylib", "lib"]
 
 [features]
+default = ["devnet-faucet"]
+devnet-faucet = []
 no-entrypoint = []
 
 [dependencies]

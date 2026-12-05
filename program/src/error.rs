@@ -35,6 +35,19 @@ pub enum PulseError {
     SolverDidNotConverge = 6029,
     AccountMismatch = 6030,
     AccountNotWritable = 6031,
+    MarketExpired = 6032,
+    MarketNotExpired = 6033,
+    ProtocolPaused = 6034,
+    OiCapExceeded = 6035,
+    AdlModeActive = 6036,
+    AdlNotTriggered = 6037,
+    PositionNotAdlEligible = 6038,
+    PythResolutionRequired = 6039,
+    InvalidOracleAccount = 6040,
+    OracleConfidenceTooWide = 6041,
+    OraclePriceStale = 6042,
+    InvalidSettlementWindow = 6043,
+    LosersNotSwept = 6044,
 }
 
 impl From<PulseError> for ProgramError {
