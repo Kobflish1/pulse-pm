@@ -12,8 +12,7 @@ REPO = "Kobflish1/pulse-pm"
 REMOTE = f"https://github.com/{REPO}.git"
 HOMEPAGE = "https://kobflish1.github.io/pulse-pm/"
 DESC = (
-    "PulsePM v2 — Manipulation-Proof 5x Binary Perps & Dynamic pm-AMM on Solana "
-    "(Pure-Native Rust SBF, EWMA Flash-Shield, Closed-Form Partial Liq, Trustless Pyth v2, Solana Actions v2.2.1)"
+    "PulsePM v2 — Flash-shielded 5x binary perps and dynamic Gaussian pools on Solana."
 )
 IGNORE_DIRS = {"node_modules", "target", "dist", ".git", "__pycache__", ".venv", ".wrangler"}
 SECRET_SUBSTRINGS = (
@@ -110,7 +109,7 @@ def main() -> None:
         if status:
             run([
                 "git", "commit", "-m",
-                "PulsePM v2.0: Hardened Pure-Native SBF Dynamic pm-AMM + 5x EWMA Perps + Trustless Pyth v2 + Solana Actions v2.2.1",
+                "PulsePM v2: Helvetia Broadsheet editorial terminal, ECharts analytics, live Devnet tape & 3-layer docs (pulse_pm.so frozen)",
             ], cwd=main_dir)
             run(["git", "push", "-u", "origin", "main"], cwd=main_dir)
             print(f"Pushed main branch ({staged_count} files)")
@@ -141,7 +140,7 @@ def main() -> None:
         run(["git", "add", "-A"], cwd=pages_dir)
         pstatus = run(["git", "status", "--porcelain"], cwd=pages_dir).stdout.strip()
         if pstatus:
-            run(["git", "commit", "-m", "Deploy PulsePM v2.0 institutional terminal to GitHub Pages"], cwd=pages_dir)
+            run(["git", "commit", "-m", "Deploy PulsePM v2 Helvetia Broadsheet terminal to GitHub Pages"], cwd=pages_dir)
             run(["git", "push", "-u", "origin", "gh-pages"], cwd=pages_dir)
             print(f"Pushed gh-pages branch ({pages_count} dist files)")
         else:

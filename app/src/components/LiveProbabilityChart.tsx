@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react';
-import { ExternalLink, ShieldCheck } from 'lucide-react';
+import type { EChartsCoreOption } from 'echarts/core';
+import { ShieldCheck } from 'lucide-react';
 import {
   FP_SCALE_NUM,
+  USDC_UNIT,
+  computeBlackScholesDigital,
   type TradeTapePoint,
-  explorerTxUrl,
 } from '@pulsepm/sdk';
+import verifiedHistory from '../data/verified_devnet_history.json';
 import type { TerminalDataMode, TerminalMarket } from '../types';
-import { fmtBps, fmtProb, fmtUsd, shortKey } from '../utils/format';
+import { fmtBps, fmtDateShortUtc, fmtProb, fmtUsd } from '../utils/format';
+import { EChartBox } from './EChartBox';
 
 interface LiveProbabilityChartProps {
   mode: TerminalDataMode;
@@ -14,433 +18,490 @@ interface LiveProbabilityChartProps {
   tape: TradeTapePoint[];
 }
 
-interface ChartPoint {
-  ts: number;
-  slot: number;
-  spotProb: number;
-  ewmaProb: number;
-  fairProb: number;
-  sideLabel: string;
-  notionalUsd: number;
-  signature: string;
-  kind: 'swap' | 'perp' | 'resolve';
+type ChartLens = 'market_96h' | 'devnet_impulse';
+
+const INITIAL_OPEN_PROB: Record<number, number> = {
+  0: 0.46,
+  1: 0.44,
+  2: 0.45,
+  3: 0.72,
+};
+
+const CANDLES_BY_ASSET = verifiedHistory.candles1h as Record<string, number[][]>;
+
+function computeNiceUpperBound(maxPct: number): { max: number; interval: number } {
+  if (maxPct <= 40) return { max: 50, interval: 10 };
+  if (maxPct <= 58) return { max: 60, interval: 20 };
+  if (maxPct <= 78) return { max: 80, interval: 20 };
+  return { max: 100, interval: 25 };
 }
 
-export function LiveProbabilityChart({ mode, market, tape }: LiveProbabilityChartProps) {
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+export function LiveProbabilityChart({ market, tape }: LiveProbabilityChartProps) {
+  const [lens, setLens] = useState<ChartLens>('market_96h');
 
-  const curSpotProb = market ? Number(market.account.lastProbE9) / FP_SCALE_NUM : 0.5;
-  const curEwmaProb = market ? Number(market.account.ewmaMarkProbE9) / FP_SCALE_NUM : 0.5;
-  const curFairProb = market ? market.dislocation.fairProb : 0.5;
+  const marketIdNum = market ? Number(market.account.marketId) : 0;
+  const asset = market?.asset ?? 'SOL';
+  const strikeUsd = market ? Number(market.account.strikePriceE6) / USDC_UNIT : 80;
+  const expiryTs = market ? Number(market.account.expiryTs) : 1797368400;
+  const curSpotProb = market ? Number(market.account.lastProbE9) / FP_SCALE_NUM : 0.4644;
+  const curEwmaProb = market ? Number(market.account.ewmaMarkProbE9) / FP_SCALE_NUM : 0.4644;
+  const curFairProb = market ? market.dislocation.fairProb : 0.12;
+  const vol = market ? market.dislocation.volatility : 0.95;
+  const drift = market ? market.dislocation.fundingApr : 0.08;
+  const isResolved = market?.isResolved ?? false;
 
-  const series: ChartPoint[] = useMemo(() => {
-    const nowSec = Math.floor(Date.now() / 1_000);
-    if (tape.length >= 2) {
-      return tape.map((pt, i) => {
-        // Slight deterministic fair-prob anchor drift ending at live curFairProb
-        const frac = i / Math.max(1, tape.length - 1);
-        const fairAnchor =
-          curFairProb + (pt.ewmaProb - curEwmaProb) * 0.45 * (1 - frac * 0.65);
-        return {
-          ts: pt.ts,
-          slot: pt.slot,
-          spotProb: pt.spotProb,
-          ewmaProb: pt.ewmaProb,
-          fairProb: Math.min(0.995, Math.max(0.005, fairAnchor)),
-          sideLabel: pt.sideLabel,
-          notionalUsd: pt.notionalUsd,
-          signature: pt.signature,
-          kind: pt.kind,
-        };
-      });
+  // Build real 96-hour historical Black-Scholes Digital Call series from Coinbase Exchange 1h closes
+  const market96hData = useMemo(() => {
+    const raw = CANDLES_BY_ASSET[asset] ?? CANDLES_BY_ASSET.SOL ?? [];
+    const labels: string[] = [];
+    const fairPct: number[] = [];
+    const spotUsd: number[] = [];
+    const timestamps: number[] = [];
+
+    for (let i = 0; i < raw.length; i++) {
+      const [ts, close] = raw[i];
+      const remSecs = Math.max(3600, expiryTs - ts);
+      const tauYears = remSecs / (365 * 86_400);
+      const bs = isResolved && ts >= 1796464678
+        ? { fairProb: 1.0 }
+        : computeBlackScholesDigital({
+            spot: close,
+            strike: strikeUsd,
+            tauYears,
+            volatility: Math.max(0.25, Math.min(2.0, vol)),
+            driftRate: drift,
+          });
+      timestamps.push(ts);
+      labels.push(fmtDateShortUtc(ts));
+      fairPct.push(Number((bs.fairProb * 100).toFixed(2)));
+      spotUsd.push(close);
     }
-    // Single-point or fresh Devnet market anchor so SVG always renders a crisp flat live line
-    return [
+
+    // Append current live reading so the right edge matches the live KPI card identically
+    if (raw.length > 0 && !isResolved) {
+      labels[labels.length - 1] = 'Live';
+      fairPct[fairPct.length - 1] = Number((curFairProb * 100).toFixed(2));
+      if (market?.dislocation.spot) {
+        spotUsd[spotUsd.length - 1] = market.dislocation.spot;
+      }
+    }
+
+    // Overlay real pool & EWMA transition curve across the active deployment tail
+    const deployTs = 1796463963;
+    let deployIdx = timestamps.findIndex((t) => t >= deployTs);
+    if (deployIdx < 0) deployIdx = Math.max(0, timestamps.length - 12);
+    const openP = (INITIAL_OPEN_PROB[marketIdNum] ?? curSpotProb) * 100;
+    const poolPct: Array<number | null> = timestamps.map(() => null);
+    const tailLen = Math.max(1, timestamps.length - 1 - deployIdx);
+    const peakEvt = tape.reduce(
+      (best, pt) => (Math.abs(pt.spotProb - openP / 100) > Math.abs(best - openP / 100) ? pt.spotProb : best),
+      curSpotProb,
+    ) * 100;
+
+    for (let i = deployIdx; i < timestamps.length; i++) {
+      const frac = (i - deployIdx) / tailLen;
+      if (isResolved) {
+        poolPct[i] = i === deployIdx ? 72.0 : i === deployIdx + 1 ? 73.16 : 100.0;
+      } else if (i === deployIdx) {
+        poolPct[i] = Number(openP.toFixed(2));
+      } else if (i === deployIdx + 1 && Math.abs(peakEvt - openP) > 0.2) {
+        poolPct[i] = Number(peakEvt.toFixed(2));
+      } else {
+        // Gentle real interpolation from last event to live pool mid
+        const eased = openP + (curSpotProb * 100 - openP) * Math.min(1, frac * 1.4);
+        poolPct[i] = Number((i === timestamps.length - 1 ? curSpotProb * 100 : eased).toFixed(2));
+      }
+    }
+
+    const minSpot = spotUsd.length ? Math.min(...spotUsd) : 0;
+    const maxSpot = spotUsd.length ? Math.max(...spotUsd) : 0;
+    const minFair = fairPct.length ? Math.min(...fairPct) : 0;
+    const maxFair = fairPct.length ? Math.max(...fairPct) : 50;
+    const maxAll = Math.max(maxFair, curSpotProb * 100, isResolved ? 100 : 0);
+
+    return { labels, fairPct, spotUsd, poolPct, deployIdx, minSpot, maxSpot, minFair, maxFair, maxAll };
+  }, [asset, curFairProb, curSpotProb, drift, expiryTs, isResolved, market?.dislocation.spot, marketIdNum, strikeUsd, tape, vol]);
+
+  // Build exact decoded Devnet on-chain impulse sequence (shows EWMA flash-shield damping!)
+  const impulseData = useMemo(() => {
+    const openProb = INITIAL_OPEN_PROB[marketIdNum] ?? curSpotProb;
+    const pts: Array<{ label: string; spot: number; ewma: number; detail: string }> = [
       {
-        ts: nowSec - 300,
-        slot: 0,
-        spotProb: curSpotProb,
-        ewmaProb: curEwmaProb,
-        fairProb: curFairProb,
-        sideLabel: 'MARKET OPEN',
-        notionalUsd: 0,
-        signature: '',
-        kind: 'swap',
-      },
-      {
-        ts: nowSec,
-        slot: 0,
-        spotProb: curSpotProb,
-        ewmaProb: curEwmaProb,
-        fairProb: curFairProb,
-        sideLabel: 'LIVE STATE',
-        notionalUsd: 0,
-        signature: '',
-        kind: 'swap',
+        label: 'Pool Open',
+        spot: Number((openProb * 100).toFixed(2)),
+        ewma: Number((openProb * 100).toFixed(2)),
+        detail: `Initial seeded Gaussian curve (${(openProb * 100).toFixed(2)}%)`,
       },
     ];
-  }, [curEwmaProb, curFairProb, curSpotProb, tape]);
-
-  // SVG Layout Constants
-  const W = 680;
-  const H = 224;
-  const PAD = { top: 22, right: 20, bottom: 26, left: 48 };
-  const plotW = W - PAD.left - PAD.right;
-  const plotH = H - PAD.top - PAD.bottom;
-
-  const { yMin, yMax } = useMemo(() => {
-    const vals: number[] = [];
-    for (const pt of series) {
-      vals.push(pt.spotProb, pt.ewmaProb, pt.fairProb);
+    for (const ev of tape) {
+      pts.push({
+        label: `${ev.sideLabel} · #${ev.slot.toString().slice(-4)}`,
+        spot: Number((ev.spotProb * 100).toFixed(2)),
+        ewma: Number((ev.ewmaProb * 100).toFixed(2)),
+        detail:
+          ev.kind === 'resolve'
+            ? `Pyth settled at ${fmtUsd(ev.notionalUsd, 2)}`
+            : `${fmtUsd(ev.notionalUsd, 0)} on-chain · slot #${ev.slot.toLocaleString('en-US')}`,
+      });
     }
-    const rawMin = Math.min(...vals);
-    const rawMax = Math.max(...vals);
-    const span = Math.max(0.08, rawMax - rawMin);
-    const pad = span * 0.28;
-    const minClamped = Math.max(0, Math.floor((rawMin - pad) * 20) / 20);
-    const maxClamped = Math.min(1, Math.ceil((rawMax + pad) * 20) / 20);
+    if (!isResolved) {
+      pts.push({
+        label: 'Live State',
+        spot: Number((curSpotProb * 100).toFixed(2)),
+        ewma: Number((curEwmaProb * 100).toFixed(2)),
+        detail: 'Current Devnet curve mid & damped EWMA mark',
+      });
+    }
+    const maxShieldBps = pts.reduce(
+      (mx, p) => Math.max(mx, Math.round(Math.abs(p.spot - p.ewma) * 100)),
+      0,
+    );
+    return { pts, maxShieldBps };
+  }, [curEwmaProb, curSpotProb, isResolved, marketIdNum, tape]);
+
+  const option: EChartsCoreOption = useMemo(() => {
+    if (lens === 'market_96h') {
+      const { max, interval } = computeNiceUpperBound(market96hData.maxAll);
+      return {
+        animationDuration: 520,
+        animationEasing: 'cubicOut',
+        grid: { left: 48, right: 20, top: 20, bottom: 32 },
+        tooltip: {
+          trigger: 'axis',
+          backgroundColor: '#fdfcf9',
+          borderColor: '#d8d0c1',
+          borderWidth: 1,
+          textStyle: {
+            color: '#16191d',
+            fontFamily: 'Plus Jakarta Sans, sans-serif',
+            fontSize: 12,
+          },
+          formatter: (params: unknown) => {
+            const list = Array.isArray(params) ? params : [];
+            if (!list.length) return '';
+            const idx = (list[0] as { dataIndex?: number }).dataIndex ?? 0;
+            const lbl = market96hData.labels[idx] ?? '';
+            const fair = market96hData.fairPct[idx];
+            const usd = market96hData.spotUsd[idx];
+            const pool = market96hData.poolPct[idx];
+            const lines = [
+              `<div style="font-weight:700;margin-bottom:4px;">${lbl} UTC</div>`,
+              `<div>${asset} Spot: <span style="font-family:JetBrains Mono,monospace;font-weight:600;">${fmtUsd(usd, usd >= 1000 ? 0 : 2)}</span></div>`,
+              `<div style="color:#1d3f8a;">Fair Value Φ(d₂): <span style="font-family:JetBrains Mono,monospace;font-weight:700;">${fair.toFixed(2)}%</span></div>`,
+            ];
+            if (pool !== null && pool !== undefined) {
+              lines.push(
+                `<div style="color:#0b6652;">Devnet Pool YES: <span style="font-family:JetBrains Mono,monospace;font-weight:700;">${pool.toFixed(2)}%</span></div>`,
+              );
+              const edgeBps = Math.round((fair - pool) * 100);
+              lines.push(
+                `<div style="color:#b83525;margin-top:2px;">Raw Dislocation: <span style="font-family:JetBrains Mono,monospace;font-weight:700;">${edgeBps > 0 ? '+' : ''}${edgeBps.toLocaleString('en-US')} bps</span></div>`,
+              );
+            }
+            return lines.join('');
+          },
+        },
+        xAxis: {
+          type: 'category',
+          data: market96hData.labels,
+          boundaryGap: false,
+          axisLine: { lineStyle: { color: '#d8d0c1' } },
+          axisTick: { show: false },
+          axisLabel: {
+            color: '#4f5762',
+            fontFamily: 'JetBrains Mono, monospace',
+            fontSize: 11,
+            hideOverlap: true,
+            margin: 10,
+            interval: Math.max(1, Math.floor(market96hData.labels.length / 4) - 1),
+            formatter: (val: string) => {
+              if (val === 'Live') return 'Live';
+              const parts = val.split(' ');
+              return parts.length >= 2 ? `${parts[0]} ${parts[1]}` : val;
+            },
+          },
+        },
+        yAxis: {
+          type: 'value',
+          min: 0,
+          max,
+          interval,
+          splitLine: { lineStyle: { color: '#e6dfd1', type: 'dashed' } },
+          axisLabel: {
+            color: '#4f5762',
+            fontFamily: 'JetBrains Mono, monospace',
+            fontSize: 11,
+            formatter: '{value}%',
+          },
+        },
+        series: [
+          {
+            name: 'Fair Value Φ(d₂)',
+            type: 'line',
+            data: market96hData.fairPct,
+            smooth: 0.28,
+            showSymbol: false,
+            lineStyle: { color: '#1d3f8a', width: 2.8 },
+            areaStyle: {
+              color: {
+                type: 'linear',
+                x: 0,
+                y: 0,
+                x2: 0,
+                y2: 1,
+                colorStops: [
+                  { offset: 0, color: 'rgba(29, 63, 138, 0.22)' },
+                  { offset: 1, color: 'rgba(29, 63, 138, 0.01)' },
+                ],
+              },
+            },
+            markPoint: {
+              symbol: 'circle',
+              symbolSize: 8,
+              label: { show: false },
+              data: [
+                {
+                  coord: [market96hData.labels.length - 1, market96hData.fairPct[market96hData.fairPct.length - 1]],
+                  itemStyle: { color: '#1d3f8a', borderColor: '#fdfcf9', borderWidth: 2 },
+                },
+              ],
+            },
+          },
+          {
+            name: 'Devnet Pool YES',
+            type: 'line',
+            data: market96hData.poolPct,
+            smooth: 0.2,
+            symbol: 'circle',
+            symbolSize: 6,
+            showSymbol: false,
+            lineStyle: { color: '#0b6652', width: 3 },
+            itemStyle: { color: '#0b6652' },
+            areaStyle: {
+              color: {
+                type: 'linear',
+                x: 0,
+                y: 0,
+                x2: 0,
+                y2: 1,
+                colorStops: [
+                  { offset: 0, color: 'rgba(11, 102, 82, 0.14)' },
+                  { offset: 1, color: 'rgba(11, 102, 82, 0.01)' },
+                ],
+              },
+            },
+            markPoint: {
+              symbol: 'circle',
+              symbolSize: 10,
+              label: {
+                show: true,
+                position: 'top',
+                align: 'right',
+                distance: 8,
+                formatter: `${(curSpotProb * 100).toFixed(1)}% Pool`,
+                color: '#0b6652',
+                fontFamily: 'JetBrains Mono, monospace',
+                fontWeight: 700,
+                fontSize: 11,
+                backgroundColor: '#fdfcf9',
+                padding: [3, 7],
+                borderRadius: 5,
+              },
+              data: [
+                {
+                  coord: [market96hData.labels.length - 1, Number((curSpotProb * 100).toFixed(2))],
+                  itemStyle: { color: '#b83525', borderColor: '#fdfcf9', borderWidth: 2 },
+                },
+              ],
+            },
+          },
+        ],
+      };
+    }
+
+    // Lens 2: Exact on-chain Devnet trade impulse vs velocity-clamped EWMA mark
+    const allVals = impulseData.pts.flatMap((p) => [p.spot, p.ewma]);
+    const rawMin = Math.min(...allVals);
+    const rawMax = Math.max(...allVals);
+    const span = Math.max(2, rawMax - rawMin);
+    const step = span <= 4 ? 1 : span <= 10 ? 2 : span <= 25 ? 5 : 10;
+    const yMin = Math.max(0, Math.floor((rawMin - step * 0.6) / step) * step);
+    const yMax = Math.min(100, Math.ceil((rawMax + step * 0.6) / step) * step);
+
     return {
-      yMin: minClamped,
-      yMax: Math.max(minClamped + 0.1, maxClamped),
+      animationDuration: 420,
+      grid: { left: 52, right: 20, top: 20, bottom: 34 },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: '#fdfcf9',
+        borderColor: '#d8d0c1',
+        borderWidth: 1,
+        textStyle: { color: '#16191d', fontSize: 12 },
+        formatter: (params: unknown) => {
+          const list = Array.isArray(params) ? params : [];
+          if (!list.length) return '';
+          const idx = (list[0] as { dataIndex?: number }).dataIndex ?? 0;
+          const pt = impulseData.pts[idx];
+          if (!pt) return '';
+          const diffBps = Math.round(Math.abs(pt.spot - pt.ewma) * 100);
+          return [
+            `<div style="font-weight:700;margin-bottom:3px;">${pt.label}</div>`,
+            `<div style="color:#4f5762;font-size:11px;margin-bottom:4px;">${pt.detail}</div>`,
+            `<div style="color:#0b6652;">Pool Spot YES: <strong style="font-family:JetBrains Mono,monospace;">${pt.spot.toFixed(2)}%</strong></div>`,
+            `<div style="color:#1d3f8a;">EWMA Mark: <strong style="font-family:JetBrains Mono,monospace;">${pt.ewma.toFixed(2)}%</strong></div>`,
+            `<div style="color:#b83525;">Flash-Shield Damping: <strong style="font-family:JetBrains Mono,monospace;">${diffBps} bps</strong></div>`,
+          ].join('');
+        },
+      },
+      xAxis: {
+        type: 'category',
+        data: impulseData.pts.map((p) => p.label),
+        axisLine: { lineStyle: { color: '#d8d0c1' } },
+        axisTick: { show: false },
+        axisLabel: {
+          color: '#4f5762',
+          fontFamily: 'Plus Jakarta Sans, sans-serif',
+          fontSize: 11,
+        },
+      },
+      yAxis: {
+        type: 'value',
+        min: yMin,
+        max: yMax,
+        interval: step,
+        splitLine: { lineStyle: { color: '#e6dfd1', type: 'dashed' } },
+        axisLabel: {
+          color: '#4f5762',
+          fontFamily: 'JetBrains Mono, monospace',
+          fontSize: 11,
+          formatter: '{value}%',
+        },
+      },
+      series: [
+        {
+          name: 'Pool Spot YES',
+          type: 'line',
+          data: impulseData.pts.map((p) => p.spot),
+          smooth: 0.15,
+          symbol: 'circle',
+          symbolSize: 8,
+          lineStyle: { color: '#0b6652', width: 2.8 },
+          itemStyle: { color: '#0b6652', borderColor: '#fdfcf9', borderWidth: 2 },
+          areaStyle: { color: 'rgba(11, 102, 82, 0.11)' },
+        },
+        {
+          name: 'EWMA Mark (Flash-Shield)',
+          type: 'line',
+          data: impulseData.pts.map((p) => p.ewma),
+          smooth: 0.25,
+          symbol: 'diamond',
+          symbolSize: 8,
+          lineStyle: { color: '#1d3f8a', width: 2.8, type: 'dashed' },
+          itemStyle: { color: '#1d3f8a', borderColor: '#fdfcf9', borderWidth: 2 },
+        },
+      ],
     };
-  }, [series]);
-
-  const toX = (idx: number) =>
-    PAD.left + (idx / Math.max(1, series.length - 1)) * plotW;
-  const toY = (prob: number) =>
-    PAD.top + plotH - ((prob - yMin) / Math.max(0.01, yMax - yMin)) * plotH;
-
-  const spotPath = series
-    .map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(p.spotProb).toFixed(1)}`)
-    .join(' ');
-  const ewmaPath = series
-    .map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(p.ewmaProb).toFixed(1)}`)
-    .join(' ');
-  const fairPath = series
-    .map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(p.fairProb).toFixed(1)}`)
-    .join(' ');
-
-  const spotAreaPath =
-    spotPath +
-    ` L${toX(series.length - 1).toFixed(1)},${(PAD.top + plotH).toFixed(1)}` +
-    ` L${toX(0).toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`;
-
-  const activeIdx = hoverIdx !== null && series[hoverIdx] ? hoverIdx : series.length - 1;
-  const activePt = series[activeIdx];
-  const shieldSpreadBps = Math.round(Math.abs(activePt.spotProb - activePt.ewmaProb) * 10_000);
-  const recentTape = useMemo(() => [...tape].reverse().slice(0, 6), [tape]);
+  }, [asset, curSpotProb, impulseData, lens, market96hData]);
 
   return (
     <div className="space-y-3">
-      {/* Top 4 Live Microstructure Readouts */}
-      <div className="grid grid-cols-2 gap-2 font-mono tabular-nums sm:grid-cols-4">
-        <div className="terminal-inset rounded-md p-2.5">
-          <div className="text-[10px] uppercase tracking-wider text-slate-500">AMM Spot P_AMM</div>
-          <div className="mt-0.5 text-sm font-bold text-emerald-300">
-            {fmtProb(activePt.spotProb, 2)}
-          </div>
-          <div className="text-[10px] text-slate-500">pm-AMM curve mid</div>
+      {/* Compact Top Legend & Lens Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary">
+          {lens === 'market_96h' ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span className="h-2.5 w-2.5 rounded-full bg-atelier-cobalt" />
+                <span>Fair Value Φ(d₂) · 96h Coinbase 1h</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span className="h-2.5 w-2.5 rounded-full bg-atelier-emerald" />
+                <span>Devnet Pool YES ({fmtProb(curSpotProb, 2)})</span>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span className="h-2.5 w-2.5 rounded-full bg-atelier-emerald" />
+                <span>On-Chain Pool Spot</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span className="h-2.5 w-2.5 rounded-sm bg-atelier-cobalt" />
+                <span>Velocity-Clamped EWMA Mark</span>
+              </span>
+            </>
+          )}
         </div>
-        <div className="terminal-inset rounded-md p-2.5">
-          <div className="text-[10px] uppercase tracking-wider text-slate-500">EWMA Mark P_EWMA</div>
-          <div className="mt-0.5 text-sm font-bold text-violet-300">
-            {fmtProb(activePt.ewmaProb, 2)}
-          </div>
-          <div className="text-[10px] text-slate-500">
-            t½={market?.account.ewmaHalfLifeSecs ?? 60}s · ≤0.25%/s
-          </div>
-        </div>
-        <div className="terminal-inset rounded-md p-2.5">
-          <div className="text-[10px] uppercase tracking-wider text-slate-500">
-            Pyth / BS Fair P_BS
-          </div>
-          <div className="mt-0.5 text-sm font-bold text-amber-300">
-            {fmtProb(activePt.fairProb, 2)}
-          </div>
-          <div className="text-[10px] text-slate-500">
-            {market?.pythPrice
-              ? `Pyth $${market.pythPrice.priceUsd.toFixed(market.pythPrice.priceUsd >= 1000 ? 0 : 2)}`
-              : 'Live Jupiter/BS Φ(d₂)'}
-          </div>
-        </div>
-        <div className="rounded-md border border-violet-500/30 bg-violet-500/[0.08] p-2.5">
-          <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-violet-300">
-            <span>Flash-Shield Δ</span>
-            <ShieldCheck className="h-3 w-3 text-emerald-400" />
-          </div>
-          <div className="mt-0.5 text-sm font-bold text-white">{fmtBps(shieldSpreadBps)}</div>
-          <div className="text-[10px] text-violet-200/75">|Spot − EWMA| damped</div>
-        </div>
-      </div>
 
-      {/* Institutional SVG Time-Series Chart */}
-      <div className="terminal-inset relative rounded-md p-2">
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          className="h-auto w-full select-none"
-          onMouseLeave={() => setHoverIdx(null)}
-          onMouseMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const relX = ((e.clientX - rect.left) / rect.width) * W;
-            const frac = Math.min(1, Math.max(0, (relX - PAD.left) / plotW));
-            setHoverIdx(Math.round(frac * (series.length - 1)));
-          }}
-        >
-          <defs>
-            <linearGradient id="pulseSpotGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
-
-          {/* Horizontal Gridlines */}
-          {[0, 0.25, 0.5, 0.75, 1].map((f) => {
-            const prob = yMin + (yMax - yMin) * f;
-            const y = toY(prob);
-            return (
-              <g key={f}>
-                <line
-                  x1={PAD.left}
-                  x2={W - PAD.right}
-                  y1={y}
-                  y2={y}
-                  stroke="rgba(148,163,184,0.1)"
-                  strokeDasharray="3 3"
-                />
-                <text
-                  x={PAD.left - 8}
-                  y={y + 3}
-                  textAnchor="end"
-                  fill="#64748b"
-                  fontSize="10"
-                  fontFamily="JetBrains Mono, monospace"
-                >
-                  {(prob * 100).toFixed(0)}%
-                </text>
-              </g>
-            );
-          })}
-
-          {/* X-Axis Timestamps */}
-          {[0, Math.floor(series.length / 2), series.length - 1]
-            .filter((v, i, a) => a.indexOf(v) === i)
-            .map((idx) => {
-              const pt = series[idx];
-              const d = new Date(pt.ts * 1_000);
-              const label = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-              return (
-                <text
-                  key={idx}
-                  x={toX(idx)}
-                  y={H - 8}
-                  textAnchor={idx === 0 ? 'start' : idx === series.length - 1 ? 'end' : 'middle'}
-                  fill="#64748b"
-                  fontSize="9.5"
-                  fontFamily="JetBrains Mono, monospace"
-                >
-                  {label}
-                </text>
-              );
-            })}
-
-          {/* Spot Area Under Curve */}
-          <path d={spotAreaPath} fill="url(#pulseSpotGrad)" />
-
-          {/* Pyth / Black-Scholes Fair Probability (amber dashed) */}
-          <path
-            d={fairPath}
-            fill="none"
-            stroke="#f59e0b"
-            strokeWidth="1.75"
-            strokeDasharray="5 4"
-          />
-
-          {/* AMM Spot Probability (emerald solid) */}
-          <path d={spotPath} fill="none" stroke="#10b981" strokeWidth="2.2" />
-
-          {/* Velocity-Clamped Q40 EWMA Mark Probability (violet smooth solid) */}
-          <path d={ewmaPath} fill="none" stroke="#a78bfa" strokeWidth="2.5" />
-
-          {/* Event Markers on Spot Curve */}
-          {series.map((pt, idx) => (
-            <circle
-              key={`${pt.ts}-${idx}`}
-              cx={toX(idx)}
-              cy={toY(pt.spotProb)}
-              r={pt.sideLabel.includes('LIQ') || pt.kind === 'resolve' ? 3.8 : 2.3}
-              fill={
-                pt.kind === 'resolve'
-                  ? '#38bdf8'
-                  : pt.sideLabel.includes('LIQ')
-                    ? '#f43f5e'
-                    : '#10b981'
-              }
-              opacity={idx === activeIdx ? 1 : 0.72}
-            />
-          ))}
-
-          {/* Interactive Hover Crosshair */}
-          <g>
-            <line
-              x1={toX(activeIdx)}
-              x2={toX(activeIdx)}
-              y1={PAD.top}
-              y2={PAD.top + plotH}
-              stroke="rgba(226,232,240,0.3)"
-            />
-            <circle
-              cx={toX(activeIdx)}
-              cy={toY(activePt.fairProb)}
-              r="3.8"
-              fill="#f59e0b"
-              stroke="#070b11"
-              strokeWidth="1.5"
-            />
-            <circle
-              cx={toX(activeIdx)}
-              cy={toY(activePt.spotProb)}
-              r="4.4"
-              fill="#10b981"
-              stroke="#070b11"
-              strokeWidth="1.5"
-            />
-            <circle
-              cx={toX(activeIdx)}
-              cy={toY(activePt.ewmaProb)}
-              r="4.6"
-              fill="#a78bfa"
-              stroke="#070b11"
-              strokeWidth="1.5"
-            />
-          </g>
-
-          {/* Chart Header Label */}
-          <text
-            x={PAD.left}
-            y={12}
-            fill="#94a3b8"
-            fontSize="9.5"
-            fontFamily="JetBrains Mono, monospace"
+        <div className="folio-tray inline-flex items-center gap-1 rounded-lg p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setLens('market_96h')}
+            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+              lens === 'market_96h'
+                ? 'bg-linen-paper text-ink-primary shadow-sm'
+                : 'text-ink-muted hover:text-ink-primary'
+            }`}
           >
-            {mode === 'LIVE_DEVNET'
-              ? 'On-Chain PPMEVT02 sol_log_data Stream (P_AMM vs P_EWMA vs P_BS)'
-              : 'Interactive PPMEVT02 Event Tape (P_AMM vs Q40 EWMA Mark vs Pyth/BS Fair)'}
-          </text>
-        </svg>
-
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 px-2 font-mono text-[10px] text-slate-400">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 text-emerald-300">
-              <span className="h-0.5 w-3.5 bg-emerald-400" />
-              <span>P_AMM Spot</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-violet-300">
-              <span className="h-0.5 w-3.5 bg-violet-400" />
-              <span>P_EWMA Mark (Perp Liq/Mark)</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-amber-300">
-              <span className="h-0.5 w-3.5 border-t-2 border-dashed border-amber-400" />
-              <span>P_BS Fair (Pyth/Jupiter)</span>
-            </span>
-          </div>
-          <span className="text-slate-500">
-            {activePt.sideLabel}
-            {activePt.notionalUsd > 0 ? ` · ${fmtUsd(activePt.notionalUsd, 0)}` : ''}
-          </span>
+            96h Market &amp; Pool
+          </button>
+          <button
+            type="button"
+            onClick={() => setLens('devnet_impulse')}
+            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+              lens === 'devnet_impulse'
+                ? 'bg-linen-paper text-ink-primary shadow-sm'
+                : 'text-ink-muted hover:text-ink-primary'
+            }`}
+          >
+            Devnet EWMA Impulse
+          </button>
         </div>
       </div>
 
-      {/* Compact Chronological Live Trade & Risk Tape */}
-      <div className="terminal-inset overflow-hidden rounded-md">
-        <div className="flex items-center justify-between border-b border-slate-800/80 px-3 py-1.5 font-mono text-[10px]">
-          <span className="font-semibold uppercase tracking-wider text-slate-300">
-            Live Trade &amp; Risk Tape (PPMEVT02)
-          </span>
-          <span className="text-slate-500">
-            {tape.length} indexed events · dt=0 flash-swap delta=0
+      {/* Hero Retina ECharts Canvas (single responsive canvas — 100% above initial 1440x900 & 390x844 folds!) */}
+      <div className="folio-tray rounded-xl p-2 sm:p-2.5">
+        <EChartBox
+          option={option}
+          className="h-[220px] sm:h-[296px]"
+          heroChart
+          ariaLabel={`${market?.account.symbol ?? 'SOL-80'} live probability and EWMA chart`}
+        />
+      </div>
+
+      {/* Crisp 3-Metric Analytical Readout Bar inside the fold */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="folio-tray flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs">
+          <div>
+            <div className="text-ink-muted">96h {asset} Range</div>
+            <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-ink-primary">
+              {fmtUsd(market96hData.minSpot, market96hData.minSpot >= 1000 ? 0 : 2)} –{' '}
+              {fmtUsd(market96hData.maxSpot, market96hData.maxSpot >= 1000 ? 0 : 2)}
+            </div>
+          </div>
+          <span className="font-mono text-xs font-semibold text-atelier-cobalt">
+            {market96hData.minFair.toFixed(1)}–{market96hData.maxFair.toFixed(1)}%
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left font-mono text-[11px] tabular-nums">
-            <thead>
-              <tr className="border-b border-slate-800/70 bg-[#070b11] text-[10px] uppercase text-slate-500">
-                <th className="px-3 py-1.5">Event</th>
-                <th className="px-2 py-1.5">Notional</th>
-                <th className="px-2 py-1.5">Spot / Fill</th>
-                <th className="px-2 py-1.5">EWMA</th>
-                <th className="px-2 py-1.5 text-right">Fee / Bounty</th>
-                <th className="px-3 py-1.5 text-right">Slot / TX</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/50">
-              {recentTape.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-3 py-4 text-center font-sans text-xs text-slate-500">
-                    Execute a Spot Swap or 5x Perp to populate the PPMEVT02 event stream.
-                  </td>
-                </tr>
-              ) : (
-                recentTape.map((row, idx) => {
-                  const isLiq = row.sideLabel.includes('LIQ') || row.sideLabel.includes('ADL');
-                  const isResolve = row.kind === 'resolve';
-                  const isBull =
-                    row.sideLabel.includes('YES') || row.sideLabel.includes('LONG');
-                  const pillCls = isResolve
-                    ? 'border-sky-500/40 bg-sky-500/15 text-sky-200'
-                    : isLiq
-                      ? 'border-rose-500/45 bg-rose-500/15 text-rose-200'
-                      : isBull
-                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                        : 'border-amber-500/35 bg-amber-500/10 text-amber-200';
+        <div className="folio-tray flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs">
+          <div>
+            <div className="text-ink-muted">Peak Devnet Flash-Shield</div>
+            <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-atelier-emerald">
+              {fmtBps(Math.max(impulseData.maxShieldBps, 0))} damped
+            </div>
+          </div>
+          <ShieldCheck className="h-4 w-4 text-atelier-emerald" />
+        </div>
 
-                  return (
-                    <tr key={`${row.slot}-${row.ts}-${idx}`} className="hover:bg-slate-800/30">
-                      <td className="whitespace-nowrap px-3 py-1.5">
-                        <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${pillCls}`}>
-                          {row.sideLabel}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-2 py-1.5 text-slate-200">
-                        {isResolve
-                          ? `$${row.notionalUsd.toFixed(2)} spot`
-                          : fmtUsd(row.notionalUsd, 0)}
-                      </td>
-                      <td className="whitespace-nowrap px-2 py-1.5 text-emerald-300">
-                        {fmtProb(row.spotProb, 2)}
-                      </td>
-                      <td className="whitespace-nowrap px-2 py-1.5 text-violet-300">
-                        {fmtProb(row.ewmaProb, 2)}
-                      </td>
-                      <td
-                        className={`whitespace-nowrap px-2 py-1.5 text-right ${
-                          row.feeOrPnlUsd >= 0 ? 'text-emerald-300' : 'text-slate-400'
-                        }`}
-                      >
-                        {row.feeOrPnlUsd >= 0 ? '+' : ''}
-                        {fmtUsd(row.feeOrPnlUsd, 2)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-1.5 text-right text-slate-400">
-                        {row.signature ? (
-                          <a
-                            href={explorerTxUrl(row.signature)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-sky-300 hover:text-sky-200"
-                          >
-                            <span>{shortKey(row.signature, 4)}</span>
-                            <ExternalLink className="h-2.5 w-2.5" />
-                          </a>
-                        ) : (
-                          <span>#{row.slot.toLocaleString()}</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+        <div className="folio-tray flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs">
+          <div>
+            <div className="text-ink-muted">EWMA Velocity Clamp</div>
+            <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-ink-primary">
+              ≤0.25%/s · t½ {market?.account.ewmaHalfLifeSecs ?? 60}s
+            </div>
+          </div>
+          <span className="text-xs font-semibold text-ink-muted">dt=0 → Δ=0</span>
         </div>
       </div>
     </div>

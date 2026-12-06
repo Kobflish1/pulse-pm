@@ -29,7 +29,9 @@ export function DeltaHedgeModal({
   onClose,
   onExecuteCompleteSetArb,
 }: DeltaHedgeModalProps) {
-  const [notionalStr, setNotionalStr] = useState(String(Math.max(250, Math.round(defaultNotionalUsd))));
+  const [notionalStr, setNotionalStr] = useState(
+    String(Math.max(250, Math.round(defaultNotionalUsd))),
+  );
   const [jupLev, setJupLev] = useState(5);
   const [copied, setCopied] = useState(false);
 
@@ -67,41 +69,39 @@ export function DeltaHedgeModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#16191d]/45 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Jupiter Perps Delta-Hedge Composer"
     >
-      <div className="terminal-panel max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-xl border border-violet-500/40 bg-[#0b111c] shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Compass className="h-4 w-4 text-violet-300" />
+      <div className="paper-sheet-raised max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl ring-subtle">
+        <div className="flex items-center justify-between px-5 py-3.5 hairline-divider">
+          <div className="flex items-center gap-2.5">
+            <Compass className="h-4 w-4 text-atelier-cobalt" />
             <div>
-              <h2 className="text-sm font-bold text-white">
+              <h2 className="font-display text-base font-semibold text-ink-primary">
                 Jupiter Perps Δ-Hedge Composer
               </h2>
-              <p className="font-mono text-[10px] text-slate-400">
-                {market.account.symbol} · Exact Cash-or-Nothing Digital Call Δ &amp; Γ Sizing
+              <p className="text-xs text-ink-muted">
+                {market.account.symbol} · Cash-or-Nothing Digital Call Δ &amp; Γ Sizing
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-linen-folio hover:text-ink-primary"
             aria-label="Close Delta-Hedge Composer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-3.5 p-4">
-          {/* Controls */}
+        <div className="space-y-4 p-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="terminal-inset rounded-md p-2.5">
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                PulsePM Binary Leg Notional (USD)
+            <div className="folio-tray rounded-xl p-3">
+              <label className="block text-xs font-semibold text-ink-muted">
+                Binary Leg Notional (USD)
               </label>
               <input
                 type="number"
@@ -109,14 +109,14 @@ export function DeltaHedgeModal({
                 step="50"
                 value={notionalStr}
                 onChange={(e) => setNotionalStr(e.target.value)}
-                className="mt-1.5 w-full rounded border border-slate-700 bg-[#060a10] px-2.5 py-1.5 font-mono text-sm font-bold text-white outline-none focus:border-violet-500"
+                className="ring-focus-emerald mt-1.5 w-full rounded-lg bg-linen-paper px-3 py-2 font-mono text-sm font-bold tabular-nums text-ink-primary shadow-sm"
               />
             </div>
 
-            <div className="terminal-inset rounded-md p-2.5">
-              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                <span>Jupiter Perps Hedge Lev</span>
-                <span className="font-mono text-xs font-bold text-violet-300">{jupLev}x</span>
+            <div className="folio-tray rounded-xl p-3">
+              <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
+                <span>Jupiter Perps Leverage</span>
+                <span className="font-mono font-bold text-atelier-cobalt">{jupLev}x</span>
               </div>
               <input
                 type="range"
@@ -125,47 +125,46 @@ export function DeltaHedgeModal({
                 step={1}
                 value={jupLev}
                 onChange={(e) => setJupLev(Number(e.target.value))}
-                className="quant-slider mt-3 w-full"
+                className="atelier-slider mt-4 w-full"
               />
             </div>
           </div>
 
-          {/* 2-Leg Breakdown */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {/* Leg 1: PulsePM Devnet */}
-            <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/[0.06] p-3 font-mono text-xs tabular-nums">
-              <div className="flex items-center justify-between text-[10px] uppercase text-emerald-300">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl bg-atelier-emeraldTint p-3.5 text-xs">
+              <div className="flex items-center justify-between font-semibold text-atelier-emerald">
                 <span>Leg 1 · PulsePM Devnet</span>
-                <span className="font-bold">{ticket.pulseLeg.action}</span>
+                <span>{ticket.pulseLeg.action}</span>
               </div>
-              <div className="mt-1.5 text-base font-bold text-white">
-                {fmtUsd(ticket.pulseLeg.notionalUsd, 0)} Binary Leg
+              <div className="mt-1 font-mono text-lg font-bold tabular-nums text-ink-primary">
+                {fmtUsd(ticket.pulseLeg.notionalUsd, 0)}
               </div>
-              <div className="mt-2 space-y-1 text-[11px] text-slate-300">
+              <div className="mt-2.5 space-y-1.5 font-mono text-xs tabular-nums text-ink-secondary">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">BS Fair vs AMM</span>
+                  <span className="font-sans text-ink-muted">Fair vs Pool</span>
                   <span>
                     {fmtProb(ticket.pulseLeg.fairProb, 2)} / {fmtProb(ticket.pulseLeg.ammProb, 2)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Raw Basis Edge</span>
-                  <span className="text-emerald-300">
+                  <span className="font-sans text-ink-muted">Raw Edge</span>
+                  <span className="font-semibold text-atelier-emerald">
                     {fmtBps(ticket.pulseLeg.basisEdgeBps, true)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Fees + 6h Γ Hurdle</span>
-                  <span className="text-amber-300">
-                    {ticket.pulseLeg.breakevenEdgeBps} bps ({ticket.pulseLeg.totalFeeCostBps}+
-                    {ticket.pulseLeg.gammaRiskBps})
+                  <span className="font-sans text-ink-muted">Fees + 6h Γ Hurdle</span>
+                  <span className="text-atelier-ochre">
+                    {ticket.pulseLeg.breakevenEdgeBps} bps
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-slate-800/80 pt-1 font-bold">
-                  <span className="text-slate-300">Net Edge After Fees</span>
+                <div className="flex justify-between pt-1.5 font-bold hairline-top">
+                  <span className="font-sans text-ink-primary">Net Edge</span>
                   <span
                     className={
-                      ticket.pulseLeg.netEdgeAfterFeesBps > 0 ? 'text-emerald-300' : 'text-rose-300'
+                      ticket.pulseLeg.netEdgeAfterFeesBps > 0
+                        ? 'text-atelier-emerald'
+                        : 'text-atelier-vermilion'
                     }
                   >
                     {fmtBps(ticket.pulseLeg.netEdgeAfterFeesBps, true)}
@@ -174,62 +173,59 @@ export function DeltaHedgeModal({
               </div>
             </div>
 
-            {/* Leg 2: Jupiter Perps Manual Hedge */}
-            <div className="rounded-lg border border-violet-500/35 bg-violet-500/[0.06] p-3 font-mono text-xs tabular-nums">
-              <div className="flex items-center justify-between text-[10px] uppercase text-violet-300">
+            <div className="rounded-xl bg-atelier-cobaltTint p-3.5 text-xs">
+              <div className="flex items-center justify-between font-semibold text-atelier-cobalt">
                 <span>Leg 2 · Jupiter Perps</span>
-                <span className="font-bold">{ticket.jupiterLeg.side} PERP</span>
+                <span>{ticket.jupiterLeg.side} PERP</span>
               </div>
-              <div className="mt-1.5 text-base font-bold text-white">
+              <div className="mt-1 font-mono text-lg font-bold tabular-nums text-ink-primary">
                 {ticket.jupiterLeg.sizeUnits.toFixed(market.asset === 'BTC' ? 4 : 3)} {market.asset}
               </div>
-              <div className="mt-2 space-y-1 text-[11px] text-slate-300">
+              <div className="mt-2.5 space-y-1.5 font-mono text-xs tabular-nums text-ink-secondary">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Hedge Notional</span>
+                  <span className="font-sans text-ink-muted">Hedge Notional</span>
                   <span>{fmtUsd(ticket.jupiterLeg.notionalUsd, 2)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Margin @ {ticket.jupiterLeg.suggestedLeverageX}x</span>
+                  <span className="font-sans text-ink-muted">
+                    Margin @ {ticket.jupiterLeg.suggestedLeverageX}x
+                  </span>
                   <span>~{fmtUsd(ticket.jupiterLeg.suggestedCollateralUsd, 2)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Digital Δ / $1</span>
+                  <span className="font-sans text-ink-muted">Digital Δ / $1</span>
                   <span>{ticket.jupiterLeg.deltaPerDollar.toFixed(6)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Digital Γ / $1</span>
+                  <span className="font-sans text-ink-muted">Digital Γ / $1</span>
                   <span>{ticket.jupiterLeg.gammaPerDollar.toExponential(2)}</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Copyable Ticket Preview */}
-          <div className="terminal-inset rounded-md p-2.5">
-            <div className="mb-1 flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                Copyable Sizing Ticket
-              </span>
+          <div className="folio-tray rounded-xl p-3">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-xs font-semibold text-ink-muted">Copyable Sizing Ticket</span>
               <button
                 type="button"
                 onClick={handleCopyTicket}
-                className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-200 hover:border-violet-400"
+                className="inline-flex items-center gap-1 rounded-md bg-linen-paper px-2.5 py-1 text-xs font-semibold text-ink-primary shadow-sm"
               >
                 {copied ? (
-                  <Check className="h-3 w-3 text-emerald-400" />
+                  <Check className="h-3.5 w-3.5 text-atelier-emerald" />
                 ) : (
-                  <Copy className="h-3 w-3" />
+                  <Copy className="h-3.5 w-3.5" />
                 )}
-                <span>{copied ? 'Ticket Copied!' : 'Copy Ticket'}</span>
+                <span>{copied ? 'Copied' : 'Copy Ticket'}</span>
               </button>
             </div>
-            <pre className="whitespace-pre-wrap break-words font-mono text-[10px] leading-relaxed text-slate-300">
+            <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-ink-secondary">
               {ticket.copyableTicketText}
             </pre>
           </div>
 
-          {/* Action Buttons */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <button
               type="button"
               disabled={busyAction === 'arb-bundle' || market.isExpired || market.isResolved}
@@ -237,27 +233,24 @@ export function DeltaHedgeModal({
                 onExecuteCompleteSetArb({ amountUsd: binaryNotionalUsd, keepOutcome });
                 onClose();
               }}
-              className="flex items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:opacity-45"
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-atelier-emerald px-3 py-2.5 text-xs font-bold text-linen-paper transition hover:bg-atelier-emeraldDeep disabled:opacity-45"
             >
               <Zap className="h-3.5 w-3.5" />
-              <span>
-                1-Click Atomic Mint+Sell ({keepOutcome === 0 ? 'Keep YES' : 'Keep NO'})
-              </span>
+              <span>Atomic Mint+Sell ({keepOutcome === 0 ? 'Keep YES' : 'Keep NO'})</span>
             </button>
             <a
               href={ticket.jupiterLeg.jupiterPerpsUrl}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center justify-center gap-1.5 rounded-md border border-violet-500/50 bg-violet-600/20 px-3 py-2.5 text-xs font-bold text-violet-100 transition hover:bg-violet-600/35"
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-atelier-cobaltTint px-3 py-2.5 text-xs font-bold text-atelier-cobalt transition hover:bg-[#dce5f6]"
             >
-              <span>Open Jupiter Perps ({ticket.jupiterLeg.side} {market.asset})</span>
+              <span>Open Jupiter Perps ({ticket.jupiterLeg.side})</span>
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
 
-          {/* Honest Scope Disclosure (RULING-07) */}
-          <div className="flex items-start gap-2 rounded-md border border-slate-800 bg-[#070b11] p-2.5 text-[10px] leading-relaxed text-slate-400">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
+          <div className="folio-tray flex items-start gap-2 rounded-xl p-3 text-xs leading-relaxed text-ink-muted">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-atelier-cobalt" />
             <span>{ticket.honestyNotice}</span>
           </div>
         </div>

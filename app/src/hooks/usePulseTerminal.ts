@@ -169,7 +169,28 @@ import type {
   TxLogEntry,
   UserMarketHoldings,
 } from '../types';
+import verifiedHistory from '../data/verified_devnet_history.json';
 import { useBurnerWallet } from './useBurnerWallet';
+
+const SEEDED_VERIFIED_RECEIPTS: TxLogEntry[] = (
+  verifiedHistory.receipts as Array<{
+    id: string;
+    timestampMs: number;
+    label: string;
+    detail: string;
+    status: 'confirmed' | 'simulated' | 'error';
+    signature?: string;
+  }>
+).map((r) => ({
+  id: r.id,
+  timestampMs: r.timestampMs,
+  label: r.label,
+  detail: r.detail,
+  status: r.status,
+  signature: r.signature,
+}));
+
+const SEEDED_VERIFIED_EVENTS: TradeTapePoint[] = verifiedHistory.events as TradeTapePoint[];
 
 function roundNiceStrike(spot: number, multiplier: number): number {
   const raw = spot * multiplier;
@@ -431,7 +452,7 @@ function buildInitialPreviewTape(
     const endEwma = Number(m.account.ewmaMarkProbE9) / FP_SCALE_NUM;
     const baseSlot = 348_920_100 + id * 1_400;
 
-    // 12 realistic chronological PPMEVT02-shaped tape points illustrating AMM spot impulse vs smooth EWMA
+    // 12 realistic chronological structured tape points illustrating AMM spot impulse vs smooth EWMA
     const offsets: Array<{
       minsAgo: number;
       spotDelta: number;
@@ -688,7 +709,7 @@ export function usePulseTerminal() {
   const [referenceNotionalUsd, setReferenceNotionalUsd] = useState<number>(1_000);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [airdropNotice, setAirdropNotice] = useState<string | null>(null);
-  const [txLog, setTxLog] = useState<TxLogEntry[]>([]);
+  const [txLog, setTxLog] = useState<TxLogEntry[]>(() => SEEDED_VERIFIED_RECEIPTS);
   const [demoProgress, setDemoProgress] = useState<DemoProgressState>({
     step1Faucet: { completed: false },
     step2Trade: { completed: false },
@@ -1057,7 +1078,7 @@ export function usePulseTerminal() {
     );
   }, [markets, selectedMarketId]);
 
-  // Bounded, staggered, session-cached PPMEVT02 RPC Event History Backfill for active market in LIVE_DEVNET mode
+  // Bounded, staggered, session-cached RPC Event History Backfill for active market in LIVE_DEVNET mode
   // Keeps public `api.devnet.solana.com` strictly below its 10 `getTransaction`/10s IP quota even across rapid reloads.
   const selectedMarketKey = selectedMarket?.pubkey.toBase58() ?? '';
   const selectedMarketIdBig = selectedMarket?.account.marketId;
@@ -1144,7 +1165,20 @@ export function usePulseTerminal() {
   const activeMarketTape: TradeTapePoint[] = useMemo(() => {
     if (!selectedMarket) return [];
     const key = selectedMarket.pubkey.toBase58();
-    return mode === 'LIVE_DEVNET' ? onChainTapeMap[key] ?? [] : previewTapeMap[key] ?? [];
+    if (mode !== 'LIVE_DEVNET') {
+      return previewTapeMap[key] ?? [];
+    }
+    const targetId = Number(selectedMarket.account.marketId);
+    const seeded = SEEDED_VERIFIED_EVENTS.filter((e) => e.marketId === targetId);
+    const live = onChainTapeMap[key] ?? [];
+    const byKey = new Map<string, TradeTapePoint>();
+    for (const pt of [...seeded, ...live]) {
+      const semKey = `${pt.marketId}-${pt.kind}-${pt.sideLabel}-${Math.round(pt.notionalUsd * 100)}-${Math.round(pt.spotProb * 10000)}-${Math.round(pt.ewmaProb * 10000)}`;
+      if (!byKey.has(semKey)) {
+        byKey.set(semKey, pt);
+      }
+    }
+    return Array.from(byKey.values()).sort((a, b) => a.slot - b.slot || a.ts - b.ts);
   }, [mode, onChainTapeMap, previewTapeMap, selectedMarket]);
 
   // Protocol Risk & Solvency Parameters
@@ -1378,7 +1412,7 @@ export function usePulseTerminal() {
         const ix = buildInitAndFaucetIx(user, { amountE6: MAX_FAUCET_PER_CALL_E6 }, programId);
         const sig = await sendSignedInstructions(
           [ix],
-          'InitAndFaucet',
+          'Test-USDC Faucet',
           'Minted +10,000 Devnet Test-USDC',
         );
         setDemoProgress((p) => ({
@@ -1398,7 +1432,7 @@ export function usePulseTerminal() {
         }));
       }
     } catch (err) {
-      pushLog({ label: 'InitAndFaucet Failed', detail: (err as Error).message, status: 'error' });
+      pushLog({ label: 'Faucet Mint Failed', detail: (err as Error).message, status: 'error' });
     } finally {
       setBusyAction(null);
     }

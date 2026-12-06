@@ -1,0 +1,1555 @@
+{
+  "capturedAtUtc": "2026-12-06T14:07:31Z",
+  "snapshotSlot": 530127536,
+  "programId": "24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur",
+  "candleSource": "Coinbase Exchange 1h Public Spot Candles (96h)",
+  "totalVerifiedDevnetTxs": 29,
+  "events": [
+    {
+      "signature": "3thDUFTGMR19DpnnGTV4WadSfxNjvBKeyUH7SLbHqC7yUdevyf7BcqgTdWWTBrzBAfPQNYzjK1CDv61MCgjui7PF",
+      "slot": 529702920,
+      "ts": 1796463966,
+      "marketId": 0,
+      "kind": "swap",
+      "sideLabel": "BUY YES",
+      "notionalUsd": 150.0,
+      "spotProb": 0.472758,
+      "ewmaProb": 0.46,
+      "feeOrPnlUsd": -0.315,
+      "trader": "7ouQNZxVsktdw43UoPdaoafnMAkeEyxuBcHhcHGKCHgv"
+    },
+    {
+      "signature": "4AEBtDspLTDea8btAugriEAWSPTGrW4FtgYSTLarYPp7JFXBamXjZdBBxNGqVLHb3ugnKDJuyoPjpXBuoTQ7uPW2",
+      "slot": 529702924,
+      "ts": 1796463967,
+      "marketId": 0,
+      "kind": "swap",
+      "sideLabel": "BUY NO",
+      "notionalUsd": 80.0,
+      "spotProb": 0.466768,
+      "ewmaProb": 0.460147,
+      "feeOrPnlUsd": -0.16,
+      "trader": "7ouQNZxVsktdw43UoPdaoafnMAkeEyxuBcHhcHGKCHgv"
+    },
+    {
+      "signature": "2v5XbBWRxQzysVfB6C3GbiHetWcnRiDo3YVKN7i7Y3QQ27gvK8iVAi7i7eJx8MexTg5FWhyjhNy8EifStbuSAWoF",
+      "slot": 529702928,
+      "ts": 1796463968,
+      "marketId": 0,
+      "kind": "swap",
+      "sideLabel": "SELL YES",
+      "notionalUsd": 27.93,
+      "spotProb": 0.464384,
+      "ewmaProb": 0.460223,
+      "feeOrPnlUsd": -0.0559,
+      "trader": "7ouQNZxVsktdw43UoPdaoafnMAkeEyxuBcHhcHGKCHgv"
+    },
+    {
+      "signature": "2rkJnPLf7nSXiCM9GahWkinpWrJ7Ezoa9GZkqc9Tp5Vfba2HYu8NmZADp7gkWTWVmRxVf1WhY4QtW1hwFtE1oJ7u",
+      "slot": 529702954,
+      "ts": 1796463974,
+      "marketId": 0,
+      "kind": "perp",
+      "sideLabel": "OPEN LONG",
+      "notionalUsd": 500.0,
+      "spotProb": 0.464884,
+      "ewmaProb": 0.460501,
+      "feeOrPnlUsd": -0.5,
+      "trader": "7ouQNZxVsktdw43UoPdaoafnMAkeEyxuBcHhcHGKCHgv"
+    },
+    {
+      "signature": "5xDdtGvfoGPtxp1xZp9guzBo19cWcMwKeT4Abt8WrAd8hYBQtyyrSdVTjUx5BiCWk5mbnUjdDXjdc4JKd76nMbHF",
+      "slot": 529702962,
+      "ts": 1796463976,
+      "marketId": 1,
+      "kind": "swap",
+      "sideLabel": "BUY YES",
+      "notionalUsd": 120.0,
+      "spotProb": 0.450628,
+      "ewmaProb": 0.44,
+      "feeOrPnlUsd": -0.24,
+      "trader": "7ouQNZxVsktdw43UoPdaoafnMAkeEyxuBcHhcHGKCHgv"
+    },
+    {
+      "signature": "5qjvUbxn7xntkCVhjh58JQJEkyTtssbjhHUjtEozH3DxFSyyBC3H67dr1AkeyQ73XmoLiXJ7XsCfGtosa48scgZM",
+      "slot": 529702983,
+      "ts": 1796463982,
+      "marketId": 2,
+      "kind": "swap",
+      "sideLabel": "BUY YES",
+      "notionalUsd": 120.0,
+      "spotProb": 0.460429,
+      "ewmaProb": 0.45,
+      "feeOrPnlUsd": -0.24,
+      "trader": "7ouQNZxVsktdw43UoPdaoafnMAkeEyxuBcHhcHGKCHgv"
+    },
+    {
+      "signature": "5zzvefG7wsSUVHkrmVfFbN283J1xEqffBkbgDhEAo6GjqTPKQS6ebjrY6MqT4ASdDA2v3xHojhB35miEWuKBHPPP",
+      "slot": 529703012,
+      "ts": 1796463988,
+      "marketId": 3,
+      "kind": "swap",
+      "sideLabel": "BUY YES",
+      "notionalUsd": 25.0,
+      "spotProb": 0.731584,
+      "ewmaProb": 0.72,
+      "feeOrPnlUsd": -0.05,
+      "trader": "7ouQNZxVsktdw43UoPdaoafnMAkeEyxuBcHhcHGKCHgv"
+    },
+    {
+      "signature": "3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ",
+      "slot": 529705885,
+      "ts": 1796464678,
+      "marketId": 3,
+      "kind": "resolve",
+      "sideLabel": "PYTH YES",
+      "notionalUsd": 56.92,
+      "spotProb": 1.0,
+      "ewmaProb": 1.0,
+      "feeOrPnlUsd": 2.0,
+      "pythSlot": 529705880
+    }
+  ],
+  "receipts": [
+    {
+      "id": "devnet-529705910-3oRgrncU",
+      "timestampMs": 1796464685000,
+      "slot": 529705910,
+      "computeUnits": 6659,
+      "label": "Keeper Crank \u00b7 ETH-2000",
+      "detail": "Permissionless keeper sync (Pyth + funding) \u00b7 6,659 CU \u00b7 slot #529,705,910",
+      "status": "confirmed",
+      "signature": "3oRgrncU7BENn61zuQ3PTUbap6jAc4cE1CzzG2KcJAPYksPywaPCD9iNCAgZjeVBYsTDy949d5izDREPsZVHu596"
+    },
+    {
+      "id": "devnet-529705906-5rKj7ZxH",
+      "timestampMs": 1796464684000,
+      "slot": 529705906,
+      "computeUnits": 10668,
+      "label": "Keeper Crank \u00b7 BTC-60K",
+      "detail": "Permissionless keeper sync (Pyth + funding) \u00b7 10,668 CU \u00b7 slot #529,705,906",
+      "status": "confirmed",
+      "signature": "5rKj7ZxHdWCb3aYtRbL6feEgB9Nhq9PRzc2mHfsTtk78wF6KH8RKRb2prFJ6APDjrtn8CVNg31rCbKwLGnM5T22V"
+    },
+    {
+      "id": "devnet-529705903-3hVXqNcX",
+      "timestampMs": 1796464683000,
+      "slot": 529705903,
+      "computeUnits": 14154,
+      "label": "Keeper Crank \u00b7 SOL-80",
+      "detail": "Permissionless keeper sync (Pyth + funding) \u00b7 14,154 CU \u00b7 slot #529,705,903",
+      "status": "confirmed",
+      "signature": "3hVXqNcXBSVp6nm5psNuscM8MLMUbDsYrJLftnk9kekpMGvYUzoyH7CRZpWYeP4mKBL813eEcFX5WgQ7WLMi7P41"
+    },
+    {
+      "id": "devnet-529705892-3M6YdfpD",
+      "timestampMs": 1796464680000,
+      "slot": 529705892,
+      "computeUnits": 9318,
+      "label": "Claim Settled Payout \u00b7 SOL-LIVE",
+      "detail": "Redeemed winning YES payout post-settlement \u00b7 9,318 CU \u00b7 slot #529,705,892",
+      "status": "confirmed",
+      "signature": "3M6YdfpDVh9drgeCs8P77Yc9we2RcfcKAWtmeCNsDAuNC33hi8irLAPY9Uxm69rsUCnfP8JnYccNHHUfN6CG1KNp"
+    },
+    {
+      "id": "devnet-529705885-3kbSy36s",
+      "timestampMs": 1796464679000,
+      "slot": 529705885,
+      "computeUnits": 27156,
+      "label": "Pyth Settlement \u00b7 SOL-LIVE",
+      "detail": "Settled YES at Pyth SOL $56.92 (Full proof) \u00b7 27,156 CU \u00b7 slot #529,705,885",
+      "status": "confirmed",
+      "signature": "3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ"
+    },
+    {
+      "id": "devnet-529703012-5zzvefG7",
+      "timestampMs": 1796463989000,
+      "slot": 529703012,
+      "computeUnits": 39127,
+      "label": "Swap Buy YES \u00b7 SOL Pyth",
+      "detail": "$25 test-USDC pre-expiry trade \u00b7 39,127 CU \u00b7 slot #529,703,012",
+      "status": "confirmed",
+      "signature": "5zzvefG7wsSUVHkrmVfFbN283J1xEqffBkbgDhEAo6GjqTPKQS6ebjrY6MqT4ASdDA2v3xHojhB35miEWuKBHPPP"
+    },
+    {
+      "id": "devnet-529703002-4rhNURCc",
+      "timestampMs": 1796463986000,
+      "slot": 529703002,
+      "computeUnits": 39140,
+      "label": "Create Market #3 \u00b7 SOL Pyth",
+      "detail": "Seeded SOL >= $51 Pyth settlement proof \u00b7 39,140 CU \u00b7 slot #529,703,002",
+      "status": "confirmed",
+      "signature": "4rhNURCcDgvBpr6E9iWWrkxDNLEmwdnCG8dWpsxHYPvv5K9yZfLZ1zgYhL4N5nJE7eaqrjGSCzUn5vXM3ougXico"
+    },
+    {
+      "id": "devnet-529702988-3oRRC3Q3",
+      "timestampMs": 1796463983000,
+      "slot": 529702988,
+      "computeUnits": 9110,
+      "label": "Oracle & Funding Crank \u00b7 ETH-2000",
+      "detail": "Synced dynamic decay, EWMA & Pyth feed \u00b7 9,110 CU \u00b7 slot #529,702,988",
+      "status": "confirmed",
+      "signature": "3oRRC3Q3PCzqRQb8UZqWDHq7MAH3xZpqu8UoQTqFmoCmX5BJoBbAnUJTdeRtBSoDy6sHWoxHi3TWDJ1CtVTDmDge"
+    },
+    {
+      "id": "devnet-529702983-5qjvUbxn",
+      "timestampMs": 1796463982000,
+      "slot": 529702983,
+      "computeUnits": 38289,
+      "label": "Swap Buy YES \u00b7 ETH-2000",
+      "detail": "$120 test-USDC into ETH curve \u00b7 38,289 CU \u00b7 slot #529,702,983",
+      "status": "confirmed",
+      "signature": "5qjvUbxn7xntkCVhjh58JQJEkyTtssbjhHUjtEozH3DxFSyyBC3H67dr1AkeyQ73XmoLiXJ7XsCfGtosa48scgZM"
+    },
+    {
+      "id": "devnet-529702970-2fKdPzTQ",
+      "timestampMs": 1796463979000,
+      "slot": 529702970,
+      "computeUnits": 10612,
+      "label": "Oracle & Funding Crank \u00b7 BTC-60K",
+      "detail": "Synced dynamic decay, EWMA & Pyth feed \u00b7 10,612 CU \u00b7 slot #529,702,970",
+      "status": "confirmed",
+      "signature": "2fKdPzTQaaeUYwSADxtmBpLBXWYed3UL4GLuJ8727oWYxBcmAvxE8KiJmbCBoBFSdCmDBnPDfx3wJmp2v2xHFJQc"
+    },
+    {
+      "id": "devnet-529702962-5xDdtGvf",
+      "timestampMs": 1796463976000,
+      "slot": 529702962,
+      "computeUnits": 38319,
+      "label": "Swap Buy YES \u00b7 BTC-60K",
+      "detail": "$120 test-USDC into BTC curve \u00b7 38,319 CU \u00b7 slot #529,702,962",
+      "status": "confirmed",
+      "signature": "5xDdtGvfoGPtxp1xZp9guzBo19cWcMwKeT4Abt8WrAd8hYBQtyyrSdVTjUx5BiCWk5mbnUjdDXjdc4JKd76nMbHF"
+    },
+    {
+      "id": "devnet-529702958-4U1cnFP8",
+      "timestampMs": 1796463976000,
+      "slot": 529702958,
+      "computeUnits": 14098,
+      "label": "Oracle & Funding Crank \u00b7 SOL-80",
+      "detail": "Synced dynamic decay, EWMA & Pyth feed \u00b7 14,098 CU \u00b7 slot #529,702,958",
+      "status": "confirmed",
+      "signature": "4U1cnFP8qQ3jnxQef2cvZsRHkveJMLWLDotZYTNYPRqeeLyabMJKdTUdXSHqyeXAUkZQYyXvU9LEkQV37qadmSSN"
+    },
+    {
+      "id": "devnet-529702954-2rkJnPLf",
+      "timestampMs": 1796463975000,
+      "slot": 529702954,
+      "computeUnits": 19709,
+      "label": "Open 5x Long Perp \u00b7 SOL-80",
+      "detail": "$500 size ($100 margin), EWMA-shielded fill \u00b7 19,709 CU \u00b7 slot #529,702,954",
+      "status": "confirmed",
+      "signature": "2rkJnPLf7nSXiCM9GahWkinpWrJ7Ezoa9GZkqc9Tp5Vfba2HYu8NmZADp7gkWTWVmRxVf1WhY4QtW1hwFtE1oJ7u"
+    },
+    {
+      "id": "devnet-529702942-66FYp6TD",
+      "timestampMs": 1796463972000,
+      "slot": 529702942,
+      "computeUnits": 9826,
+      "label": "Harvest Sheltered Yield \u00b7 SOL-80",
+      "detail": "Zero-impact LP cash & fee distribution \u00b7 9,826 CU \u00b7 slot #529,702,942",
+      "status": "confirmed",
+      "signature": "66FYp6TDnMGcQc3dyWvcCfiQs1B4Hyk6P1H8QopYYa5q2SkPHYHLdmYaMLBnA96E3BgK59nQP3ZQx9AwS25YLsSp"
+    },
+    {
+      "id": "devnet-529702936-2UniQdsA",
+      "timestampMs": 1796463970000,
+      "slot": 529702936,
+      "computeUnits": 9514,
+      "label": "Merge Complete Set \u00b7 SOL-80",
+      "detail": "0-bps merge of 50 complete sets to USDC \u00b7 9,514 CU \u00b7 slot #529,702,936",
+      "status": "confirmed",
+      "signature": "2UniQdsAtMK9mXuzi9YeP1RNGdE3TewCRyeSpkySJz7i4kUFQHh3rzi4qt94gf3MVcLUiX2nGFfu4ceXcPnhDBvb"
+    },
+    {
+      "id": "devnet-529702932-2hK2KXUG",
+      "timestampMs": 1796463969000,
+      "slot": 529702932,
+      "computeUnits": 9622,
+      "label": "Mint Complete Set \u00b7 SOL-80",
+      "detail": "0-bps mint of 100 YES + 100 NO shares \u00b7 9,622 CU \u00b7 slot #529,702,932",
+      "status": "confirmed",
+      "signature": "2hK2KXUG2sY1V93nRrCe2Zh6HZeRrGJq5Dg2YEhcw1KtGYu2NU48EvybCPU4vWnvPsLiLJ2LauksNQGmHtcdKtF8"
+    },
+    {
+      "id": "devnet-529702928-2v5XbBWR",
+      "timestampMs": 1796463968000,
+      "slot": 529702928,
+      "computeUnits": 21201,
+      "label": "Swap Sell YES \u00b7 SOL-80",
+      "detail": "Closed-form O(1) sell of 60 YES shares \u00b7 21,201 CU \u00b7 slot #529,702,928",
+      "status": "confirmed",
+      "signature": "2v5XbBWRxQzysVfB6C3GbiHetWcnRiDo3YVKN7i7Y3QQ27gvK8iVAi7i7eJx8MexTg5FWhyjhNy8EifStbuSAWoF"
+    },
+    {
+      "id": "devnet-529702924-4AEBtDsp",
+      "timestampMs": 1796463967000,
+      "slot": 529702924,
+      "computeUnits": 38161,
+      "label": "Swap Buy NO \u00b7 SOL-80",
+      "detail": "$80 test-USDC into dynamic Gaussian curve \u00b7 38,161 CU \u00b7 slot #529,702,924",
+      "status": "confirmed",
+      "signature": "4AEBtDspLTDea8btAugriEAWSPTGrW4FtgYSTLarYPp7JFXBamXjZdBBxNGqVLHb3ugnKDJuyoPjpXBuoTQ7uPW2"
+    },
+    {
+      "id": "devnet-529702920-3thDUFTG",
+      "timestampMs": 1796463966000,
+      "slot": 529702920,
+      "computeUnits": 52537,
+      "label": "Swap Buy YES \u00b7 SOL-80",
+      "detail": "$150 test-USDC into dynamic Gaussian curve \u00b7 52,537 CU \u00b7 slot #529,702,920",
+      "status": "confirmed",
+      "signature": "3thDUFTGMR19DpnnGTV4WadSfxNjvBKeyUH7SLbHqC7yUdevyf7BcqgTdWWTBrzBAfPQNYzjK1CDv61MCgjui7PF"
+    },
+    {
+      "id": "devnet-529702916-5PMp3VP4",
+      "timestampMs": 1796463965000,
+      "slot": 529702916,
+      "computeUnits": 41667,
+      "label": "Create Market #2 \u00b7 ETH-2000",
+      "detail": "Seeded ETH >= $2,000 Dec 15 dynamic curve \u00b7 41,667 CU \u00b7 slot #529,702,916",
+      "status": "confirmed",
+      "signature": "5PMp3VP4L11kjznRd35v36ZyH3tY4BkXUicoHD6KC4YoY3pAXtdhdz3shhEDt5JSpv7NCnWT2fJEEqpp3Pd5EcNK"
+    },
+    {
+      "id": "devnet-529702908-4jLYYTSM",
+      "timestampMs": 1796463964000,
+      "slot": 529702908,
+      "computeUnits": 48592,
+      "label": "Create Market #1 \u00b7 BTC-60K",
+      "detail": "Seeded BTC >= $60,000 Dec 15 dynamic curve \u00b7 48,592 CU \u00b7 slot #529,702,908",
+      "status": "confirmed",
+      "signature": "4jLYYTSMMSqVHLdZApHMPpnxrWgELqBUQ27X2cs7wNVc78mahZz4xS5C1DVcqMUMutxDeez8jwpXt6tGHKkm719k"
+    },
+    {
+      "id": "devnet-529702904-25GThvwE",
+      "timestampMs": 1796463963000,
+      "slot": 529702904,
+      "computeUnits": 38673,
+      "label": "Create Market #0 \u00b7 SOL-80",
+      "detail": "Seeded SOL >= $80 Dec 15 dynamic curve \u00b7 38,673 CU \u00b7 slot #529,702,904",
+      "status": "confirmed",
+      "signature": "25GThvwEnagrGxZ72NEVTCPMt293PHnL7erbUg3Xvh8gpwunpfEo17Z2bNfDzXnVZ52mxVgE8x2mvGEnDBXehV2D"
+    },
+    {
+      "id": "devnet-529702900-3v5R1RBW",
+      "timestampMs": 1796463962000,
+      "slot": 529702900,
+      "computeUnits": 2922,
+      "label": "Test-USDC Mint #5",
+      "detail": "Minted $10,000 Devnet test-USDC \u00b7 2,922 CU \u00b7 slot #529,702,900",
+      "status": "confirmed",
+      "signature": "3v5R1RBWMd6ZuA9UJNF88A3SFUxVDESE4J1CpyRqi3C61LWq79cT8vhRgrUhvfK2APG4dojcPtYjXJ3tyuHaXAcM"
+    },
+    {
+      "id": "devnet-529702896-4ogniwGq",
+      "timestampMs": 1796463961000,
+      "slot": 529702896,
+      "computeUnits": 2922,
+      "label": "Test-USDC Mint #4",
+      "detail": "Minted $10,000 Devnet test-USDC \u00b7 2,922 CU \u00b7 slot #529,702,896",
+      "status": "confirmed",
+      "signature": "4ogniwGq3peBPe2pCS72PGBeg9HmUnQdGdt8jNvbAcDA6WSn6gwEvudEtKMxtYxxZwaPJCbdhTKNk9Jv9wqknJVE"
+    },
+    {
+      "id": "devnet-529702892-46HxT7a2",
+      "timestampMs": 1796463960000,
+      "slot": 529702892,
+      "computeUnits": 2922,
+      "label": "Test-USDC Mint #3",
+      "detail": "Minted $10,000 Devnet test-USDC \u00b7 2,922 CU \u00b7 slot #529,702,892",
+      "status": "confirmed",
+      "signature": "46HxT7a2NCADuVVYKFCeYxQFqbF7WmDpANpZ525N9Zg6CWZ7WjAY9a3kFwTK3a2tSDDxQYivBSMQ92gizaBBqDha"
+    },
+    {
+      "id": "devnet-529702876-2xLjpqYW",
+      "timestampMs": 1796463956000,
+      "slot": 529702876,
+      "computeUnits": 2922,
+      "label": "Test-USDC Mint #2",
+      "detail": "Minted $10,000 Devnet test-USDC \u00b7 2,922 CU \u00b7 slot #529,702,876",
+      "status": "confirmed",
+      "signature": "2xLjpqYWcFcFLn32DEt3MwRSuVvKdKABRsdrV8ffmnQasW11BF1pVES3hHm4kXomWuNyWT6hTVmwACo1DKXNK1Co"
+    },
+    {
+      "id": "devnet-529702873-5UrscRQn",
+      "timestampMs": 1796463955000,
+      "slot": 529702873,
+      "computeUnits": 17309,
+      "label": "Test-USDC Mint #1",
+      "detail": "Minted $10,000 Devnet test-USDC \u00b7 17,309 CU \u00b7 slot #529,702,873",
+      "status": "confirmed",
+      "signature": "5UrscRQnjo5zfxmtMQJeTWTgFsmk9JL1eDKw7CZHduwYnYDmbUUEhn9yHTUx6eE1dbP4d17ShDWEq612BKNqy2RM"
+    },
+    {
+      "id": "devnet-529702869-2xtmcvpC",
+      "timestampMs": 1796463954000,
+      "slot": 529702869,
+      "computeUnits": 5408,
+      "label": "Initialize Protocol Config",
+      "detail": "Configured isolated spot vault & insurance ledger \u00b7 5,408 CU \u00b7 slot #529,702,869",
+      "status": "confirmed",
+      "signature": "2xtmcvpCHhfbhFGVLRm4QdswqRbvXZgYR4gcDv81VwviFUjEz9xtQqbBqcrdbwvMKkVwFVti3kqigaR9EhrKPpyA"
+    }
+  ],
+  "candles1h": {
+    "SOL": [
+      [
+        1796223600,
+        72.18
+      ],
+      [
+        1796227200,
+        72.42
+      ],
+      [
+        1796230800,
+        72.07
+      ],
+      [
+        1796234400,
+        71.94
+      ],
+      [
+        1796238000,
+        72.67
+      ],
+      [
+        1796241600,
+        72.41
+      ],
+      [
+        1796245200,
+        71.52
+      ],
+      [
+        1796248800,
+        71.28
+      ],
+      [
+        1796252400,
+        70.47
+      ],
+      [
+        1796256000,
+        70.89
+      ],
+      [
+        1796259600,
+        71.26
+      ],
+      [
+        1796263200,
+        70.93
+      ],
+      [
+        1796266800,
+        71.2
+      ],
+      [
+        1796270400,
+        70.54
+      ],
+      [
+        1796274000,
+        67.74
+      ],
+      [
+        1796277600,
+        67.62
+      ],
+      [
+        1796281200,
+        66.97
+      ],
+      [
+        1796284800,
+        66.83
+      ],
+      [
+        1796288400,
+        65.25
+      ],
+      [
+        1796292000,
+        64.44
+      ],
+      [
+        1796295600,
+        64.06
+      ],
+      [
+        1796299200,
+        63.26
+      ],
+      [
+        1796302800,
+        65.24
+      ],
+      [
+        1796306400,
+        66.12
+      ],
+      [
+        1796310000,
+        68.07
+      ],
+      [
+        1796313600,
+        68.4
+      ],
+      [
+        1796317200,
+        67.62
+      ],
+      [
+        1796320800,
+        67.05
+      ],
+      [
+        1796324400,
+        66.38
+      ],
+      [
+        1796328000,
+        68.19
+      ],
+      [
+        1796331600,
+        69.31
+      ],
+      [
+        1796335200,
+        69.75
+      ],
+      [
+        1796338800,
+        68.65
+      ],
+      [
+        1796342400,
+        69.11
+      ],
+      [
+        1796346000,
+        68.51
+      ],
+      [
+        1796349600,
+        68.05
+      ],
+      [
+        1796353200,
+        67.96
+      ],
+      [
+        1796356800,
+        67.29
+      ],
+      [
+        1796360400,
+        66.7
+      ],
+      [
+        1796364000,
+        67.62
+      ],
+      [
+        1796367600,
+        66.89
+      ],
+      [
+        1796371200,
+        66.88
+      ],
+      [
+        1796374800,
+        66.48
+      ],
+      [
+        1796378400,
+        66.99
+      ],
+      [
+        1796382000,
+        66.52
+      ],
+      [
+        1796385600,
+        65.98
+      ],
+      [
+        1796389200,
+        65.85
+      ],
+      [
+        1796392800,
+        64.76
+      ],
+      [
+        1796396400,
+        64.22
+      ],
+      [
+        1796400000,
+        64.19
+      ],
+      [
+        1796403600,
+        63.83
+      ],
+      [
+        1796407200,
+        62.35
+      ],
+      [
+        1796410800,
+        62.04
+      ],
+      [
+        1796414400,
+        62.19
+      ],
+      [
+        1796418000,
+        60.55
+      ],
+      [
+        1796421600,
+        56.44
+      ],
+      [
+        1796425200,
+        57.54
+      ],
+      [
+        1796428800,
+        56.09
+      ],
+      [
+        1796432400,
+        55.04
+      ],
+      [
+        1796436000,
+        56.13
+      ],
+      [
+        1796439600,
+        56.19
+      ],
+      [
+        1796443200,
+        56.88
+      ],
+      [
+        1796446800,
+        56.95
+      ],
+      [
+        1796450400,
+        57.45
+      ],
+      [
+        1796454000,
+        57.69
+      ],
+      [
+        1796457600,
+        57.53
+      ],
+      [
+        1796461200,
+        56.74
+      ],
+      [
+        1796464800,
+        56.62
+      ],
+      [
+        1796468400,
+        56.36
+      ],
+      [
+        1796472000,
+        53.85
+      ],
+      [
+        1796475600,
+        55.12
+      ],
+      [
+        1796479200,
+        55.26
+      ],
+      [
+        1796482800,
+        54.1
+      ],
+      [
+        1796486400,
+        55.64
+      ],
+      [
+        1796490000,
+        56.89
+      ],
+      [
+        1796493600,
+        56.1
+      ],
+      [
+        1796497200,
+        56.15
+      ],
+      [
+        1796500800,
+        56.49
+      ],
+      [
+        1796504400,
+        57.17
+      ],
+      [
+        1796508000,
+        56.13
+      ],
+      [
+        1796511600,
+        56.57
+      ],
+      [
+        1796515200,
+        57.27
+      ],
+      [
+        1796518800,
+        58.84
+      ],
+      [
+        1796522400,
+        59.03
+      ],
+      [
+        1796526000,
+        59.13
+      ],
+      [
+        1796529600,
+        58.64
+      ],
+      [
+        1796533200,
+        58.7
+      ],
+      [
+        1796536800,
+        58.42
+      ],
+      [
+        1796540400,
+        59.23
+      ],
+      [
+        1796544000,
+        58.88
+      ],
+      [
+        1796547600,
+        59.38
+      ],
+      [
+        1796551200,
+        59.83
+      ],
+      [
+        1796554800,
+        59.92
+      ],
+      [
+        1796558400,
+        61.42
+      ],
+      [
+        1796562000,
+        60.68
+      ],
+      [
+        1796565600,
+        60.77
+      ]
+    ],
+    "BTC": [
+      [
+        1796223600,
+        59638.32
+      ],
+      [
+        1796227200,
+        59684.06
+      ],
+      [
+        1796230800,
+        59491.74
+      ],
+      [
+        1796234400,
+        59336.57
+      ],
+      [
+        1796238000,
+        59733.3
+      ],
+      [
+        1796241600,
+        59582.48
+      ],
+      [
+        1796245200,
+        59090.88
+      ],
+      [
+        1796248800,
+        59135.62
+      ],
+      [
+        1796252400,
+        58856.59
+      ],
+      [
+        1796256000,
+        59188.26
+      ],
+      [
+        1796259600,
+        59452.25
+      ],
+      [
+        1796263200,
+        59233.4
+      ],
+      [
+        1796266800,
+        59297.85
+      ],
+      [
+        1796270400,
+        58616.48
+      ],
+      [
+        1796274000,
+        56732.49
+      ],
+      [
+        1796277600,
+        56888.68
+      ],
+      [
+        1796281200,
+        56057.38
+      ],
+      [
+        1796284800,
+        55785.92
+      ],
+      [
+        1796288400,
+        52908.51
+      ],
+      [
+        1796292000,
+        52798.5
+      ],
+      [
+        1796295600,
+        52392.65
+      ],
+      [
+        1796299200,
+        51294.88
+      ],
+      [
+        1796302800,
+        52391.46
+      ],
+      [
+        1796306400,
+        52712.81
+      ],
+      [
+        1796310000,
+        54603.11
+      ],
+      [
+        1796313600,
+        53991.08
+      ],
+      [
+        1796317200,
+        52733.76
+      ],
+      [
+        1796320800,
+        51768.79
+      ],
+      [
+        1796324400,
+        51261.12
+      ],
+      [
+        1796328000,
+        52449.77
+      ],
+      [
+        1796331600,
+        53658.91
+      ],
+      [
+        1796335200,
+        53629.11
+      ],
+      [
+        1796338800,
+        52752.73
+      ],
+      [
+        1796342400,
+        52776.37
+      ],
+      [
+        1796346000,
+        52435.41
+      ],
+      [
+        1796349600,
+        51908.77
+      ],
+      [
+        1796353200,
+        51941.53
+      ],
+      [
+        1796356800,
+        51557.53
+      ],
+      [
+        1796360400,
+        51420.03
+      ],
+      [
+        1796364000,
+        51380.09
+      ],
+      [
+        1796367600,
+        50508.95
+      ],
+      [
+        1796371200,
+        51069.12
+      ],
+      [
+        1796374800,
+        50409.74
+      ],
+      [
+        1796378400,
+        51163.35
+      ],
+      [
+        1796382000,
+        51029.68
+      ],
+      [
+        1796385600,
+        51894.45
+      ],
+      [
+        1796389200,
+        51795.84
+      ],
+      [
+        1796392800,
+        51394.4
+      ],
+      [
+        1796396400,
+        51057.58
+      ],
+      [
+        1796400000,
+        50611.21
+      ],
+      [
+        1796403600,
+        50078.25
+      ],
+      [
+        1796407200,
+        48918.23
+      ],
+      [
+        1796410800,
+        48678.0
+      ],
+      [
+        1796414400,
+        48707.14
+      ],
+      [
+        1796418000,
+        47968.98
+      ],
+      [
+        1796421600,
+        45944.17
+      ],
+      [
+        1796425200,
+        45442.63
+      ],
+      [
+        1796428800,
+        43927.23
+      ],
+      [
+        1796432400,
+        43294.61
+      ],
+      [
+        1796436000,
+        43931.35
+      ],
+      [
+        1796439600,
+        44048.32
+      ],
+      [
+        1796443200,
+        44493.48
+      ],
+      [
+        1796446800,
+        44230.25
+      ],
+      [
+        1796450400,
+        44876.52
+      ],
+      [
+        1796454000,
+        44760.13
+      ],
+      [
+        1796457600,
+        45125.27
+      ],
+      [
+        1796461200,
+        44279.29
+      ],
+      [
+        1796464800,
+        44049.86
+      ],
+      [
+        1796468400,
+        43397.46
+      ],
+      [
+        1796472000,
+        41257.02
+      ],
+      [
+        1796475600,
+        42200.82
+      ],
+      [
+        1796479200,
+        42884.46
+      ],
+      [
+        1796482800,
+        42209.26
+      ],
+      [
+        1796486400,
+        43292.81
+      ],
+      [
+        1796490000,
+        44344.19
+      ],
+      [
+        1796493600,
+        43516.65
+      ],
+      [
+        1796497200,
+        43142.42
+      ],
+      [
+        1796500800,
+        43165.47
+      ],
+      [
+        1796504400,
+        43602.64
+      ],
+      [
+        1796508000,
+        42833.53
+      ],
+      [
+        1796511600,
+        43023.47
+      ],
+      [
+        1796515200,
+        43066.3
+      ],
+      [
+        1796518800,
+        43479.63
+      ],
+      [
+        1796522400,
+        43695.11
+      ],
+      [
+        1796526000,
+        44100.72
+      ],
+      [
+        1796529600,
+        43987.93
+      ],
+      [
+        1796533200,
+        43927.3
+      ],
+      [
+        1796536800,
+        43575.48
+      ],
+      [
+        1796540400,
+        43960.7
+      ],
+      [
+        1796544000,
+        43914.89
+      ],
+      [
+        1796547600,
+        44573.85
+      ],
+      [
+        1796551200,
+        44909.28
+      ],
+      [
+        1796554800,
+        44936.47
+      ],
+      [
+        1796558400,
+        46441.69
+      ],
+      [
+        1796562000,
+        46017.09
+      ],
+      [
+        1796565600,
+        45938.26
+      ]
+    ],
+    "ETH": [
+      [
+        1796223600,
+        1665.91
+      ],
+      [
+        1796227200,
+        1670.5
+      ],
+      [
+        1796230800,
+        1666.45
+      ],
+      [
+        1796234400,
+        1662.96
+      ],
+      [
+        1796238000,
+        1675.95
+      ],
+      [
+        1796241600,
+        1671.84
+      ],
+      [
+        1796245200,
+        1656.2
+      ],
+      [
+        1796248800,
+        1656.16
+      ],
+      [
+        1796252400,
+        1644.88
+      ],
+      [
+        1796256000,
+        1656.52
+      ],
+      [
+        1796259600,
+        1665.68
+      ],
+      [
+        1796263200,
+        1657.71
+      ],
+      [
+        1796266800,
+        1661.34
+      ],
+      [
+        1796270400,
+        1645.29
+      ],
+      [
+        1796274000,
+        1580.88
+      ],
+      [
+        1796277600,
+        1592.61
+      ],
+      [
+        1796281200,
+        1574.79
+      ],
+      [
+        1796284800,
+        1566.75
+      ],
+      [
+        1796288400,
+        1527.42
+      ],
+      [
+        1796292000,
+        1518.78
+      ],
+      [
+        1796295600,
+        1518.73
+      ],
+      [
+        1796299200,
+        1506.6
+      ],
+      [
+        1796302800,
+        1546.1
+      ],
+      [
+        1796306400,
+        1567.13
+      ],
+      [
+        1796310000,
+        1608.96
+      ],
+      [
+        1796313600,
+        1612.5
+      ],
+      [
+        1796317200,
+        1596.4
+      ],
+      [
+        1796320800,
+        1576.08
+      ],
+      [
+        1796324400,
+        1567.65
+      ],
+      [
+        1796328000,
+        1612.36
+      ],
+      [
+        1796331600,
+        1634.67
+      ],
+      [
+        1796335200,
+        1630.5
+      ],
+      [
+        1796338800,
+        1611.6
+      ],
+      [
+        1796342400,
+        1608.5
+      ],
+      [
+        1796346000,
+        1598.27
+      ],
+      [
+        1796349600,
+        1587.51
+      ],
+      [
+        1796353200,
+        1586.54
+      ],
+      [
+        1796356800,
+        1571.45
+      ],
+      [
+        1796360400,
+        1544.64
+      ],
+      [
+        1796364000,
+        1552.66
+      ],
+      [
+        1796367600,
+        1544.48
+      ],
+      [
+        1796371200,
+        1548.27
+      ],
+      [
+        1796374800,
+        1544.54
+      ],
+      [
+        1796378400,
+        1566.43
+      ],
+      [
+        1796382000,
+        1564.5
+      ],
+      [
+        1796385600,
+        1577.88
+      ],
+      [
+        1796389200,
+        1577.01
+      ],
+      [
+        1796392800,
+        1564.08
+      ],
+      [
+        1796396400,
+        1555.25
+      ],
+      [
+        1796400000,
+        1553.33
+      ],
+      [
+        1796403600,
+        1550.14
+      ],
+      [
+        1796407200,
+        1539.05
+      ],
+      [
+        1796410800,
+        1546.1
+      ],
+      [
+        1796414400,
+        1535.56
+      ],
+      [
+        1796418000,
+        1500.66
+      ],
+      [
+        1796421600,
+        1405.89
+      ],
+      [
+        1796425200,
+        1413.95
+      ],
+      [
+        1796428800,
+        1392.5
+      ],
+      [
+        1796432400,
+        1362.69
+      ],
+      [
+        1796436000,
+        1385.33
+      ],
+      [
+        1796439600,
+        1387.56
+      ],
+      [
+        1796443200,
+        1399.77
+      ],
+      [
+        1796446800,
+        1394.51
+      ],
+      [
+        1796450400,
+        1404.21
+      ],
+      [
+        1796454000,
+        1407.43
+      ],
+      [
+        1796457600,
+        1407.41
+      ],
+      [
+        1796461200,
+        1389.2
+      ],
+      [
+        1796464800,
+        1397.27
+      ],
+      [
+        1796468400,
+        1376.64
+      ],
+      [
+        1796472000,
+        1279.69
+      ],
+      [
+        1796475600,
+        1292.99
+      ],
+      [
+        1796479200,
+        1309.42
+      ],
+      [
+        1796482800,
+        1286.6
+      ],
+      [
+        1796486400,
+        1312.07
+      ],
+      [
+        1796490000,
+        1355.77
+      ],
+      [
+        1796493600,
+        1328.76
+      ],
+      [
+        1796497200,
+        1311.34
+      ],
+      [
+        1796500800,
+        1318.15
+      ],
+      [
+        1796504400,
+        1337.98
+      ],
+      [
+        1796508000,
+        1319.26
+      ],
+      [
+        1796511600,
+        1328.01
+      ],
+      [
+        1796515200,
+        1332.3
+      ],
+      [
+        1796518800,
+        1350.98
+      ],
+      [
+        1796522400,
+        1368.06
+      ],
+      [
+        1796526000,
+        1390.51
+      ],
+      [
+        1796529600,
+        1390.29
+      ],
+      [
+        1796533200,
+        1387.06
+      ],
+      [
+        1796536800,
+        1389.58
+      ],
+      [
+        1796540400,
+        1400.25
+      ],
+      [
+        1796544000,
+        1396.13
+      ],
+      [
+        1796547600,
+        1406.8
+      ],
+      [
+        1796551200,
+        1410.95
+      ],
+      [
+        1796554800,
+        1404.05
+      ],
+      [
+        1796558400,
+        1433.66
+      ],
+      [
+        1796562000,
+        1416.74
+      ],
+      [
+        1796565600,
+        1422.02
+      ]
+    ]
+  }
+}

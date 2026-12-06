@@ -24,6 +24,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           react: ['react', 'react-dom'],
+          echarts: ['echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers'],
           solana: ['@solana/web3.js'],
           wallets: [
             '@solana/wallet-adapter-base',

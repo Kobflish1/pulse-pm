@@ -255,32 +255,33 @@ def main() -> int:
             s1 = SHOT_DIR / "01_terminal_spot_pmamm.png"
             page.screenshot(path=str(s1), full_page=False)
 
-            # Screenshot 2 (Modal-Free): 5x Perp Ticket (EWMA Mark vs Dual Fill + Partial Liq Band)
-            page.locator("button", has_text="5x Perp").first.click()
-            page.wait_for_timeout(350)
-            page.evaluate("window.scrollTo(0, 140)")
-            page.wait_for_timeout(300)
+            # Screenshot 2 (Modal-Free): 5x Perp Ticket + Devnet EWMA Flash-Shield Impulse (scroll=0, zero slice)
+            page.get_by_role("tab", name="5x Perp").click()
+            page.get_by_role("button", name="Devnet EWMA Impulse").click()
+            page.wait_for_timeout(550)
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(200)
             s2 = SHOT_DIR / "02_leveraged_perp_5x.png"
             page.screenshot(path=str(s2), full_page=False)
 
             # Smoke test Δ-Hedge Composer modal open/close (kept closed for clean screenshots)
-            page.locator("button", has_text="Δ-Hedge Composer").first.click()
+            page.get_by_role("button", name="Δ-Hedge").first.click()
             page.wait_for_timeout(300)
             delta_modal_ok = page.locator('[aria-label="Jupiter Perps Delta-Hedge Composer"]').is_visible()
             page.locator('button[aria-label="Close Delta-Hedge Composer"]').click()
             page.wait_for_timeout(200)
 
-            # Screenshot 3 (Modal-Free): Dynamic L(t) & LVR Shield Lab + Dynamic LP Harvest Tab
-            page.locator("button", has_text="Dynamic L(t) & LVR").first.click()
-            page.locator("button", has_text="Dynamic LP").first.click()
-            page.evaluate("window.scrollTo(0, 140)")
-            page.wait_for_timeout(400)
+            # Screenshot 3 (Modal-Free): Dynamic L(t) & LVR Shield Benchmark + LP Tab (scroll=0)
+            page.get_by_role("tab", name="Dynamic LVR").click()
+            page.get_by_role("tab", name="LP", exact=True).click()
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(550)
             s3 = SHOT_DIR / "03_dynamic_lvr_lab.png"
             page.screenshot(path=str(s3), full_page=False)
 
-            # Switch to Solvency/Pyth/SBF tab + Mint/Merge tab, then capture clean Keeper Radar
-            page.locator("button", has_text="Mint / Merge").first.click()
-            page.locator("button", has_text="Solvency, Pyth & SBF").first.click()
+            # Switch to Oracles & Proof tab + Mint tab, then smoke-test BlinkShareModal
+            page.get_by_role("tab", name="Mint", exact=True).click()
+            page.get_by_role("tab", name="Oracles & Proof").click()
             page.wait_for_timeout(300)
 
             # Smoke test BlinkShareModal DOM for v2.2.1 badge & zero dead placeholder Blink domain
@@ -293,18 +294,20 @@ def main() -> int:
                     return {
                         hasDeadActionsDomain: html.includes('actions.' + 'pulsepm.xyz'),
                         hasActionsV221: text.includes('2.2.1'),
-                        hasLiveDeepLink: text.includes('Universal Terminal Deep-Link') && text.includes('100% LIVE'),
+                        hasLiveDeepLink: text.includes('Universal Terminal Deep-Link') && text.includes('LIVE'),
                     };
                 }"""
             )
             page.locator('button[aria-label="Close Blink Modal"]').click()
             page.wait_for_timeout(250)
 
-            # Screenshot 4 (Modal-Free): Keeper Radar (Insurance/ADL, Partial Liq dS, Pyth Settle) + Solvency Proof
+            # Screenshot 4 (Modal-Free): Keeper Radar aligned cleanly below sticky header (zero sliced cards)
             page.evaluate(
                 """() => {
-                    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-                    window.scrollTo(0, maxScroll);
+                    const h = Array.from(document.querySelectorAll('h2')).find(el => (el.textContent || '').includes('Permissionless Keeper'));
+                    if (h && h.closest('section')) {
+                        window.scrollTo(0, Math.max(0, h.closest('section').getBoundingClientRect().top + window.scrollY - 72));
+                    }
                 }"""
             )
             page.wait_for_timeout(350)

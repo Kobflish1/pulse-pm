@@ -4,6 +4,13 @@ function normalizeZero(v: number, decimals: number): number {
   return Math.abs(v) < threshold ? 0 : v;
 }
 
+const INT_FMT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
+export function fmtInt(v: number): string {
+  if (!Number.isFinite(v)) return '0';
+  return INT_FMT.format(Math.round(v));
+}
+
 export function fmtUsd(v: number, decimals = 2): string {
   const clean = normalizeZero(v, decimals);
   const abs = Math.abs(clean);
@@ -39,13 +46,31 @@ export function fmtBps(bps: number, signed = false): string {
   const rounded = Number.isFinite(bps) ? Math.round(bps) : 0;
   const clean = rounded === 0 ? 0 : rounded;
   const prefix = signed && clean > 0 ? '+' : '';
-  return `${prefix}${clean} bps`;
+  return `${prefix}${INT_FMT.format(clean)} bps`;
 }
 
 export function fmtSignedPct(v: number, decimals = 2): string {
   const pct = normalizeZero(v * 100, decimals);
   const prefix = pct > 0 ? '+' : '';
   return `${prefix}${pct.toFixed(decimals)}%`;
+}
+
+export function fmtTimeUtc(tsMs: number): string {
+  const d = new Date(tsMs);
+  return d.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'UTC',
+  });
+}
+
+export function fmtDateShortUtc(tsSec: number): string {
+  const d = new Date(tsSec * 1_000);
+  const mon = d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
+  const day = d.getUTCDate();
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  return `${mon} ${day} ${hh}:00`;
 }
 
 export function shortKey(key: string, chars = 4): string {

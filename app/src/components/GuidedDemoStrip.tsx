@@ -4,9 +4,8 @@ import {
   ChevronDown,
   ChevronUp,
   Circle,
+  Compass,
   ExternalLink,
-  Rocket,
-  X,
 } from 'lucide-react';
 import { explorerTxUrl } from '@pulsepm/sdk';
 import type { DemoProgressState, TerminalDataMode } from '../types';
@@ -29,10 +28,7 @@ export function GuidedDemoStrip({
   onTriggerStep2,
   onTriggerStep3,
 }: GuidedDemoStripProps) {
-  const [dismissed, setDismissed] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-
-  if (dismissed) return null;
 
   const doneCount = [
     progress.step1Faucet.completed,
@@ -42,27 +38,27 @@ export function GuidedDemoStrip({
 
   const steps = [
     {
-      num: '1',
+      num: '01',
       title: 'Mint $10k Test-USDC',
       sub: needsAtomicOnboarding
-        ? 'Or auto-bundled via 1-sig atomic trade'
-        : 'InitAndFaucet · zero bridge',
+        ? 'Or bundled automatically on your first trade'
+        : 'Instant Devnet faucet with zero bridging',
       receipt: progress.step1Faucet,
       actionLabel: progress.step1Faucet.completed ? 'Mint +10k' : 'Mint Now',
       onClick: onTriggerStep1,
     },
     {
-      num: '2',
-      title: 'Trade Dynamic pm-AMM / 5x Perp',
-      sub: 'EWMA flash-shielded + dual-price fill',
+      num: '02',
+      title: 'Trade Dynamic Pool or 5x Perp',
+      sub: 'EWMA flash-shielded mark and dual-price fill',
       receipt: progress.step2Trade,
       actionLabel: 'Open 5x Ticket',
       onClick: onTriggerStep2,
     },
     {
-      num: '3',
-      title: 'Harvest LP / Pyth Settle & Share Blink',
-      sub: 'Zero-impact harvest · trustless Pyth v2',
+      num: '03',
+      title: 'Share Blink or Harvest Yield',
+      sub: 'Zero-impact LP cash stream and Actions link',
       receipt: progress.step3HarvestOrPyth,
       actionLabel: 'Share Blink',
       onClick: onTriggerStep3,
@@ -70,89 +66,76 @@ export function GuidedDemoStrip({
   ];
 
   return (
-    <section className="rounded-lg border border-violet-500/25 bg-gradient-to-r from-[#0e1424] via-[#0c121e] to-[#0a151c] px-3 py-2 sm:px-3.5">
+    <section className="paper-sheet rounded-2xl px-4 py-3 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Rocket className="h-3.5 w-3.5 shrink-0 text-violet-300" />
-          <span className="text-xs font-bold tracking-tight text-white">
-            15-Second Guided {mode === 'LIVE_DEVNET' ? 'Live Devnet' : 'Interactive'} Walkthrough
-          </span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Compass className="h-4 w-4 shrink-0 text-atelier-emerald" />
+          <h2 className="font-display text-base font-semibold tracking-tight text-ink-primary">
+            15-Second {mode === 'LIVE_DEVNET' ? 'Live Devnet' : 'Interactive'} Walkthrough
+          </h2>
           <span
             data-testid="demo-complete-pill"
-            className="shrink-0 whitespace-nowrap rounded-full border border-violet-500/35 bg-violet-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-violet-200 tabular-nums"
+            className="shrink-0 whitespace-nowrap rounded-full bg-atelier-emeraldTint px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-atelier-emerald"
           >
             {doneCount}/3 Complete
           </span>
         </div>
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] text-slate-400 hover:bg-slate-800/70 hover:text-slate-200"
-          >
-            <span>{collapsed ? 'Expand' : 'Compact'}</span>
-            {collapsed ? <ChevronDown className="h-3 w-3" /> : <ChevronUp className="h-3 w-3" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setDismissed(true)}
-            className="rounded p-1 text-slate-500 hover:bg-slate-800/70 hover:text-slate-200"
-            aria-label="Dismiss guided walkthrough"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setCollapsed((c) => !c)}
+          className="inline-flex items-center gap-1 rounded-lg bg-linen-folio px-2.5 py-1 text-xs font-medium text-ink-muted transition hover:bg-linen-well hover:text-ink-primary"
+        >
+          <span>{collapsed ? 'Show Steps' : 'Hide Steps'}</span>
+          {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+        </button>
       </div>
 
       {!collapsed && (
-        <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-3">
           {steps.map((s) => (
             <div
               key={s.num}
-              className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 transition ${
-                s.receipt.completed
-                  ? 'border-emerald-500/35 bg-emerald-500/[0.07]'
-                  : 'border-slate-800/90 bg-[#080d14]/90'
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-xl px-3.5 py-3 transition ${
+                s.receipt.completed ? 'bg-atelier-emeraldTint' : 'folio-tray'
               }`}
             >
-              <div className="flex min-w-0 items-start gap-2">
+              <div className="flex min-w-0 flex-1 items-start gap-2.5">
                 {s.receipt.completed ? (
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-atelier-emerald" />
                 ) : (
-                  <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" />
+                  <Circle className="mt-0.5 h-4 w-4 shrink-0 text-ink-subtle" />
                 )}
                 <div className="min-w-0">
-                  <div className="truncate text-[11px] font-semibold text-slate-100">
-                    {s.num}. {s.title}
+                  <div
+                    data-step-title="true"
+                    className="text-sm font-semibold leading-snug text-ink-primary"
+                  >
+                    <span className="mr-1.5 font-mono text-xs text-atelier-emerald">{s.num}</span>
+                    {s.title}
                   </div>
-                  <div className="truncate font-mono text-[10px] text-slate-400">
+                  <div className="mt-0.5 text-xs leading-snug text-ink-muted">
                     {s.receipt.detail ?? s.sub}
                   </div>
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="shrink-0">
                 {s.receipt.signature ? (
                   <a
                     href={explorerTxUrl(s.receipt.signature)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
-                    title="View confirmed Devnet TX on Solana Explorer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-atelier-emerald px-2.5 py-1.5 font-mono text-xs font-semibold text-linen-paper hover:bg-atelier-emeraldDeep"
                   >
-                    <span>TX {shortKey(s.receipt.signature, 4)}</span>
-                    <ExternalLink className="h-2.5 w-2.5" />
+                    <span>{shortKey(s.receipt.signature, 4)}</span>
+                    <ExternalLink className="h-3 w-3" />
                   </a>
                 ) : (
                   <button
                     type="button"
                     onClick={s.onClick}
-                    className={`rounded border px-2 py-1 font-mono text-[10px] font-semibold transition ${
-                      s.receipt.completed
-                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                        : 'border-violet-500/40 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25'
-                    }`}
+                    className="rounded-lg bg-linen-paper px-3 py-1.5 text-xs font-semibold text-ink-primary shadow-sm ring-subtle transition hover:bg-atelier-emerald hover:text-linen-paper"
                   >
                     {s.actionLabel}
                   </button>
