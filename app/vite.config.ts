@@ -1,32 +1,35 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import react from '@vitejs/plugin-react';
+import path from 'node:path';
 
 export default defineConfig({
   base: './',
   plugins: [react()],
   resolve: {
     alias: {
-      '@pulsepm/sdk': path.resolve(__dirname, '../sdk/src/index.ts'),
+      '@': path.resolve(__dirname, 'src'),
+      '@sdk': path.resolve(__dirname, '../sdk/src'),
+      buffer: 'buffer',
     },
   },
   define: {
-    'process.env': {},
+    global: 'globalThis',
+  },
+  server: {
+    fs: {
+      allow: [path.resolve(__dirname, '..')],
+    },
   },
   build: {
     outDir: 'dist',
     sourcemap: false,
-    chunkSizeWarningLimit: 750,
+    target: 'es2022',
     rollupOptions: {
       output: {
         manualChunks: {
-          react: ['react', 'react-dom'],
-          echarts: ['echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers'],
-          solana: ['@solana/web3.js'],
-          wallets: [
+          echarts: ['echarts'],
+          solana: [
+            '@solana/web3.js',
             '@solana/wallet-adapter-base',
             '@solana/wallet-adapter-react',
             '@solana/wallet-adapter-phantom',

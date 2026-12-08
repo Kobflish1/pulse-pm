@@ -1,0 +1,66 @@
+/* Custom precision hairline range input (zero stock browser chrome) */
+.pulse-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.pulse-slider:focus {
+  outline: none;
+}
+
+.pulse-slider:focus-visible + .pulse-slider-track .pulse-slider-thumb-visual {
+  background-color: var(--ink);
+  transform: translate(-50%, -50%) scaleY(1.2);
+}
+
+.pulse-slider::-webkit-slider-runnable-track {
+  height: 24px;
+  background: transparent;
+  border: none;
+}
+
+.pulse-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 20px;
+  background: transparent;
+  border: none;
+  cursor: ew-resize;
+}
+
+.pulse-slider::-moz-range-track {
+  height: 24px;
+  background: transparent;
+  border: none;
+}
+
+.pulse-slider::-moz-range-thumb {
+  width: 16px;
+  height: 20px;
+  background: transparent;
+  border: none;
+  cursor: ew-resize;
+}
+
+.pulse-slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.pulse-slider-thumb-visual {
+  transition: transform 140ms var(--ease-detent), background-color 140ms var(--ease-detent);
+}
+
+.pulse-focus:focus-visible {
+  outline: none;
+  background-color: var(--surface-alt);
+}

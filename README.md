@@ -1,206 +1,124 @@
-# PulsePM v2
+# PulsePM
 
-![PulsePM v2 — Flash-shielded 5x binary perps and dynamic Gaussian pools on Solana](docs/assets/pulsepm_hero_banner.png)
+Unified Gaussian prediction markets and 5x perpetuals in native Solana Rust.
 
-> **Flash-shielded 5x binary perps and dynamic Gaussian pools on Solana.**
->
-> **[Live Interactive Terminal](https://kobflish1.github.io/pulse-pm/) · [Solana Devnet Program](https://explorer.solana.com/address/24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur?cluster=devnet) · [Pyth Settlement Proof](https://explorer.solana.com/tx/3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ?cluster=devnet) · [Live `dial.to` Blink](https://dial.to/?action=solana-action%3Ahttps%3A%2F%2Fpulsepm-actions.pulsepm-actions.workers.dev%2Fapi%2Factions%2Ftrade%3Fmarket%3D0%26mode%3Dperp%26dir%3Dlong%26lev%3D5%26usd%3D200&cluster=devnet)**
+![PulsePM launch poster](docs/media/pulsepm_v7_poster.webp)
 
----
+> **Devnet Notice:** PulsePM is currently deployed exclusively on Solana Devnet using non-custodial Test-USDC (`$0.00` mainnet funds at risk; `mainnet_funds_at_risk_usd = 0`).
 
-## Why PulsePM v2
+PulsePM combines time-decaying Gaussian binary option liquidity (`pm-AMM`) with isolated-margin `5x` perpetuals inside a single zero-Anchor Solana program (`297,096` bytes compiled). Every curve evaluation, oracle clamp, and margin check runs in exact integer fixed-point arithmetic with zero floating-point instructions, zero unsafe blocks, and zero observed solvency drift across local validator and Devnet settlement suites.
 
-Standard `x·y = k` prediction market pools lose **1.57× mid-range depth** per dollar of capital and bleed **Loss-Versus-Rebalancing (LVR)** as binary outcomes snap toward `0` or `1` near expiry. Meanwhile, naive prediction-market perpetuals are easily drained by same-slot flash-swaps, historical oracle cherry-picking, or bad-debt contagion into spot liquidity pools.
+## Key Metrics
 
-**PulsePM v2** solves both in a single **290.1 KB pure-native Solana Rust program** — zero Anchor, zero floating-point math, zero panics, zero `unsafe` code, live on **Solana Devnet** with **$0.00 mainnet funds at risk**.
+| Dimension | Verified Value | Constraint / Scope |
+| :--- | :--- | :--- |
+| Compiled SBF Binary | `297,096` bytes (`297 KB`) | Under `327,680` byte ceiling, no Anchor |
+| Peak Compute Usage | `57,034` CU | Under `68,000` CU ceiling (`10,966` CU headroom) |
+| Warm Spot Swap (Eq / Toxic) | `38,130` / `52,558` CU | Closed-form YES sell: `19,802` CU |
+| Deterministic Test Suites | `96 / 96` passed | Rust `32`, SDK `47`, Actions `9`, Keeper `8` |
+| Static Hygiene Hits | `0` | Zero floats, zero panics/unwraps, zero unsafe |
+| Solvency Drift | `0` USDC (`0` e6 units) | Spot vault, global OI, and margin exact |
+| Live Devnet Transactions | `29` verified | `28` confirmed receipts + program deploy |
+| Live Pyth Settlement | `$56.920352` (`SOL-LIVE-PYTH`) | Resolved YES against `$51.00` strike (`27,156` CU) |
 
-| Verified Capability | PulsePM v2 Result | Proof Source |
-|---|---|---|
-| **LP Expiry LVR Reduction** | **-48.08%** vs static Gaussian · **-46.84%** vs standard CPMM | 200-path GBM benchmark (`T = 7d`, `σ = 80%`) |
-| **Mid-Range Pool Depth** | **1.57×** deeper (`-36.0%` slippage) at `P = 50%` | Exact Gaussian invariant at equal capital |
-| **Closed-Form Spot Sells** | **19,802 CU** (`O(1)`, zero Newton iterations) | Live Agave `4.4.2` compute profile |
-| **Peak Instruction Compute** | **57,034 CU** max across all 17 instructions (`≤ 68k` ceiling) | Live Agave `4.4.2` end-to-end suite |
-| **Fuzz & Solvency Drift** | **$0.00** drift across 2,000 continuous-decay swaps | Automated Rust test & exploit suite (`32/32`) |
-| **Live Oracle Settlement** | Settled **YES** at Pyth SOL **$56.92** (`27,156 CU`) | Verified Solana Devnet transaction |
+## Why Dynamic Gaussian Curves + Damped Perpetuals
 
----
+Constant-product pools bleed capital to informed flow (`LVR`) as binary outcomes converge toward `0` or `1` near expiry. PulsePM pairs two complementary mechanisms in one shared state machine:
 
-## Live Terminal Showcase
+1. **Dynamic Gaussian Spot Pools (`pm-AMM`)** — Active liquidity scales with the square root of remaining time to expiry (`L(t) = L_0 * sqrt(t / T)`), pulling matched YES/NO reserves off-curve into harvestable sheltered USDC without shifting spot probability. Dynamic fees start at `20` bps at equilibrium and climb up to `150` bps (base `20` + toxicity `0`–`100` + expiry gamma `0`–`30`), routed `80%` to liquidity providers and `20%` to the insurance reserve.
+2. **Velocity-Clamped `5x` Perpetuals** — Leveraged contracts mark against an exact exponential moving average oracle (`60` s half-life) constrained by a `25` bps/s (`0.25%/s`) velocity clamp. Brief single-slot flash spikes cannot trigger false liquidations. Initial margin is `20%` (`2,000` bps), maintenance margin is `8%` (`800` bps), partial liquidation targets `12%` (`1,200` bps), funding is capped at `+/-50` bps/hr, and skew-reducing orders receive a `5` bps fee rebate (`5` bps vs `10` bps standard).
+3. **One-Signature Solana Blinks** — Any active market opens directly across compatible wallets and feeds via Solana Actions `2.2.1`, returning a `369`-byte unsigned atomic onboarding spot transaction or a `357`-byte `5x` perpetual transaction protected by a `16` KB HTTP `413` body guard.
 
-![PulsePM v2 Live Probability & Spot Terminal](docs/screenshots/01_terminal_spot_pmamm.png)
+## Interface Showcase
 
-*Helvetia Broadsheet terminal rendering live 96-hour Coinbase spot-implied fair probability `Φ(d₂)` against on-chain Solana Devnet pool liquidity and instant dynamic-fee execution quotes.*
+![PulsePM desktop hero and live trade desk](docs/screenshots/01_desktop_hero_1440x900.png)
 
-| 5x Flash-Shielded Perps & EWMA Impulse | Dynamic Liquidity Decay & LVR Shield |
-|---|---|
-| ![5x Leveraged Perp Ticket](docs/screenshots/02_leveraged_perp_5x.png) | ![Dynamic LVR Benchmark](docs/screenshots/03_dynamic_lvr_lab.png) |
-| *Live Devnet impulse shows `127.6 bps` same-window flash-swap damping (`47.28%` spot vs `46.00%` mark) and closed-form partial liquidation triggers.* | *Exact 200-path Rust benchmark (`-48.08%` vs static, `-46.84%` vs CPMM) paired with interactive volatility and horizon sliders.* |
+*Desktop hero and `42/58` trade workspace anchored to `96`-hour market history at Devnet snapshot slot `530,127,536`.*
 
-| Permissionless Keeper & Verified Receipt Feed | Solflare Mobile (`390×844`, 0 Overflow) |
-|---|---|
-| ![Keeper Radar and Receipts](docs/screenshots/04_keeper_and_blinks.png) | ![Mobile Solflare View](docs/screenshots/05_mobile_solflare_view.png) |
-| *Solvency meter (`$100K` insurance vs `$20K` ADL floor), live perp health monitor, and 28 clickable Solana Explorer Devnet receipts.* | *Single-row mobile navigation keeping KPIs and the interactive Retina probability chart above the initial phone fold.* |
+![Dynamic Gaussian curve and LVR mitigation lab](docs/screenshots/02_gaussian_lvr_lab_1440x900.png)
 
----
+*Interactive Gaussian curve decay simulator modeling active pool depth `L(t)`, sheltered USDC harvesting, and fee breakdown versus static and constant-product curves.*
 
-## Five Core Protocol Innovations
+![Velocity-clamped 5x perpetuals and oracle stress desk](docs/screenshots/03_perp_oracle_desk_1440x900.png)
 
-1. **Dynamic Gaussian Prediction Pools (`L(t) = L₀·√(τ/T)`)**  
-   Implements the Moallemi & Robinson (Paradigm 2024) Gaussian invariant in deterministic fixed-point integer arithmetic (`max error < 5.01e-10` across `10,001` points). Continuous square-root liquidity decay withdraws matched complete sets at **zero price impact** and streams fees plus sheltered cash live without diluting prior LPs.
+*120-second flash-spike stress test comparing raw spot excursions against the velocity-clamped damped oracle, paired with measured per-instruction compute units.*
 
-2. **`O(1)` Closed-Form Sells & Warm-Start Newton Buys**  
-   Because the USDC payout cancels identically inside the reserve difference `y' - x'`, selling YES or NO shares executes in a single closed-form evaluation (**`19,802 CU`**). Buying shares uses convexity-bracketed warm-start Newton (`38,130 CU` warm equilibrium; `52,558 CU` toxicity-surge double-pass).
+![Live Pyth settlement proof and verified Devnet ledger](docs/screenshots/05_devnet_pyth_proof_1440x900.png)
 
-3. **Manipulation-Proof 5x Isolated-Margin Binary Perps**  
-   - **Pre-mutation Velocity-Clamped EWMA Mark**: Same-slot transactions produce **zero mark movement** (`dt = 0 ⇒ ΔEWMA = 0`), blocking flash-swap liquidations and subdivision crank spam.  
-   - **Dual-Price Adverse-Selection Fills**: Longs enter at `max(spot, mark) + spread`, shorts at `min(spot, mark) - spread`, preventing lagging-mark extraction.  
-   - **Closed-Form Partial Liquidations & `O(1)` Auto-Deleveraging**: Positions breaching `8%` maintenance margin close only the exact minimum chunk needed to restore `≥ 12%` margin, backed by strict **100% spot-vault isolation** and zero forgiven funding.
+*On-chain verification band featuring the live `SOL-LIVE-PYTH` settlement record, `96/96` test suite breakdown, and filterable Devnet receipt and binary event ledger.*
 
-4. **Trustless Pyth v2 Unique Expiry-Crossing Settlement**  
-   Zero-copy 134-byte oracle validation enforces `VerificationLevel::Full`, confidence bounds `≤ 200 bps` via exact integer cross-multiplication, canonical shard-0 Push feeds, and unique expiry-crossing timestamps (`prev_publish_time < expiry ≤ publish_time`) to reject stale historical updates.
+![PulsePM mobile hero viewport](docs/screenshots/06_mobile_hero_390x844.png)
 
-5. **Live Solana Actions `v2.2.1` Blinks & Dislocation Engine**  
-   Streams live Jupiter Perps, Binance, Coinbase, and Devnet Pyth prices to surface net fee- and gamma-adjusted edge, Jupiter Perps delta-hedge sizing tickets, and 0-bps complete-set arbitrage bundles. A live **Cloudflare Workers** edge serves unsigned Devnet transactions with **1-signature atomic onboarding**, automatic resolved-market gating, and `16 KB` payload protection (`HTTP 413`).
+*Responsive `390x844` mobile layout preserving full trading ergonomics and zero horizontal overflow.*
 
----
+## Verified Solana Devnet Deployment
 
-## System Architecture
+All addresses and transaction proofs below are captured from Solana Devnet (`2026-12-06T14:07:31Z`, snapshot slot `530,127,536`, `version 2.0.0-pass2-hardened`). See [docs/SUBMISSION_PACKET.md](docs/SUBMISSION_PACKET.md) for the complete architecture, ABI layout, and event summary.
 
-```mermaid
-flowchart LR
-    subgraph Oracles["Live Telemetry & Oracles"]
-        PYTH["Pyth Solana Receiver v2<br/>134 B Zero-Copy Full Verification"]
-        FEEDS["Coinbase · Binance · Jupiter Perps<br/>Spot Candles, Funding & Realized Vol"]
-    end
+| Record | Identifier / Endpoint | Details |
+| :--- | :--- | :--- |
+| Program ID | [`24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur`](https://explorer.solana.com/address/24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur?cluster=devnet) | `297,096` bytes, `17` instructions (`0..16`), structured binary events |
+| Protocol Config PDA | [`6uyrbajk4LGx3TcAJJ72e5rooQmLGLMmRX3q7Q3fEsdj`](https://explorer.solana.com/address/6uyrbajk4LGx3TcAJJ72e5rooQmLGLMmRX3q7Q3fEsdj?cluster=devnet) | `105` bytes (`PPMCFG02`) |
+| Market 0 (`SOL-80-DEC15`) | [`9DQmdwQ1MWWDFC288F8FUQ1sxPYjcaRZWgwkEDYH2VnN`](https://explorer.solana.com/address/9DQmdwQ1MWWDFC288F8FUQ1sxPYjcaRZWgwkEDYH2VnN?cluster=devnet) | Active, strike `$80.00` on Pyth |
+| Market 1 (`BTC-60K-DEC15`) | [`7XfsMxoNL68kf7jjfyUciBJ9RKoHhhgoRGrUavsCa9CV`](https://explorer.solana.com/address/7XfsMxoNL68kf7jjfyUciBJ9RKoHhhgoRGrUavsCa9CV?cluster=devnet) | Active, strike `$60,000` on Pyth |
+| Market 2 (`ETH-2000-DEC15`) | [`EVdL9wzi7K3cx5u3mVteWBJVG3CwhmjkMuk1YdWvRcgF`](https://explorer.solana.com/address/EVdL9wzi7K3cx5u3mVteWBJVG3CwhmjkMuk1YdWvRcgF?cluster=devnet) | Active, strike `$2,000` on Pyth |
+| Market 3 (`SOL-LIVE-PYTH`) | [`AwJc9F5JwLKpzhbiokBWfBMwtam7Xuf1NjX18CScgBKc`](https://explorer.solana.com/address/AwJc9F5JwLKpzhbiokBWfBMwtam7Xuf1NjX18CScgBKc?cluster=devnet) | Settled YES at `$56.920352` (`$0.00` remaining vault) |
+| Live Pyth Settlement Tx | [`3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ`](https://explorer.solana.com/tx/3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ?cluster=devnet) | Posted slot `529,705,880`, settled slot `529,705,885`, `27,156` CU |
+| Payout Claim Tx (`M3`) | [`3M6YdfpDVh9drgeCs8P77Yc9we2RcfcKAWtmeCNsDAuNC33hi8irLAPY9Uxm69rsUCnfP8JnYccNHHUfN6CG1KNp`](https://explorer.solana.com/tx/3M6YdfpDVh9drgeCs8P77Yc9we2RcfcKAWtmeCNsDAuNC33hi8irLAPY9Uxm69rsUCnfP8JnYccNHHUfN6CG1KNp?cluster=devnet) | Settled slot `529,705,892`, `9,318` CU |
+| Solana Actions Worker | [pulsepm-actions.pulsepm-actions.workers.dev](https://pulsepm-actions.pulsepm-actions.workers.dev) | Actions `2.2.1`, `8/8` live HTTPS smoke checks passed |
 
-    subgraph Stack["SDK, Actions Edge, Keeper & Terminal"]
-        SDK["TypeScript SDK · 47/47 offline · 48/48 online"]
-        ACT["Solana Actions v2.2.1 Edge · Cloudflare Workers"]
-        KEEP["Permissionless Keeper · 5 Automated Duties"]
-        UI["Editorial Web Terminal · Solflare, Phantom & Burner"]
-    end
+## Architecture & Repository Layout
 
-    subgraph Program["Pure-Native Solana Program (290.1 KB · 17 Instructions)"]
-        CFG["ProtocolConfig · 105 B<br/>Insurance, Bad Debt, ADL & Pause"]
-        MKT["Market Pool · 475 B<br/>Dynamic pm-AMM, EWMA & Pyth Feed"]
-        USR["User & Position Accounts<br/>Spot, LP Yield Index & 5x Perp Margin"]
-    end
+- `program/` — Native Solana Rust smart contract (`17` instructions, `5` fixed PDAs totaling `905` bytes, `32` unit and exploit-proof tests).
+- `sdk/` — Zero-drift TypeScript fixed-point SDK mirroring Rust Borsh layouts, Gaussian curve math, EWMA oracle damping, and structured binary events (`47` tests).
+- `actions/` — Cloudflare Worker implementing Solana Actions / Blinks `2.2.1` (`9` tests, `16` KB request body guard).
+- `keeper/` — Autonomous funding crank, partial/full liquidation, Pyth settlement, and multi-round ADL bot (`8` tests).
+- `app/` — React + TypeScript + Vite web application with ECharts analytical visualizations and live Devnet proof explorer.
+- `PROTOCOL_SPEC.md` & `SECURITY_AUDIT.md` — Formal fixed-point invariants, math proofs, and P0/P1 hardening audit notes.
+- `docs/SUBMISSION_PACKET.md` — Structured judge verification packet and social card preview.
 
-    PYTH -->|"Crank & Unique-Cross Settle"| MKT
-    FEEDS --> SDK
-    SDK --> UI
-    SDK --> KEEP
-    SDK --> ACT
-    ACT -->|"1-Sig Atomic Blink TX"| MKT
-    UI -->|"Swap · 5x Perp · LP · Mint"| MKT
-    KEEP -->|"Crank · Partial Liq · ADL · Settle"| USR
-    MKT --- CFG
-    MKT --- USR
-```
-
----
-
-## Quickstart
+## Local Verification
 
 ```bash
-# 1. Rust fixed-point math, 2,000-swap fuzz, LVR benchmark & 10 exploit proofs (32/32 PASS)
-(cd program && cargo test -- --nocapture)
+# Rust smart contract unit & exploit-proof tests (32/32)
+cargo test --manifest-path program/Cargo.toml
 
-# 2. TypeScript SDK (47/47 offline; 48/48 online) & Solana Actions v2.2.1 (9/9 PASS)
-(cd sdk && npm install && npm run build && OFFLINE_TESTS=1 npm test)
-(cd actions && npm install && npm run build && npm test)
+# TypeScript fixed-point SDK parity suite (47/47)
+cd sdk && OFFLINE_TESTS=1 npm test
 
-# 3. Launch the interactive terminal locally
-(cd app && npm install && npm run dev)
+# Solana Actions / Blinks worker tests (9/9)
+cd ../actions && npm test
+
+# Autonomous keeper tests (8/8)
+cd ../keeper && npm test
+
+# Web application production build
+cd ../app && npm run build
 ```
 
----
-
-## Live Solana Devnet Verification Links
-
-All transactions below are live and publicly verifiable on **Solana Devnet** (zero mainnet funds at risk). Complete JSON receipts live in [`deployed_devnet.json`](deployed_devnet.json) and single-snapshot claims live in [`facts_manifest.json`](facts_manifest.json).
-
-| Live Artifact | Verified Address / Transaction | Notes |
-|---|---|---|
-| **Program ID** | [`24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur`](https://explorer.solana.com/address/24sjbKZHaKTY5Qp4Bkw9iCi5Bh8uEPaH7tipHZrRRDur?cluster=devnet) | Pure-native Rust SBF (`297,096 B`, 17 instructions) |
-| **Market #0 `SOL-80-DEC15`** | [`9DQmdwQ1MWWDFC288F8FUQ1sxPYjcaRZWgwkEDYH2VnN`](https://explorer.solana.com/address/9DQmdwQ1MWWDFC288F8FUQ1sxPYjcaRZWgwkEDYH2VnN?cluster=devnet) | Active · Swaps, Complete Sets, LP Harvest, 5x Long Perp |
-| **Market #1 `BTC-60K-DEC15`** | [`7XfsMxoNL68kf7jjfyUciBJ9RKoHhhgoRGrUavsCa9CV`](https://explorer.solana.com/address/7XfsMxoNL68kf7jjfyUciBJ9RKoHhhgoRGrUavsCa9CV?cluster=devnet) | Active · Strike `$60,000` · Live Swap + Oracle Crank |
-| **Market #2 `ETH-2000-DEC15`** | [`EVdL9wzi7K3cx5u3mVteWBJVG3CwhmjkMuk1YdWvRcgF`](https://explorer.solana.com/address/EVdL9wzi7K3cx5u3mVteWBJVG3CwhmjkMuk1YdWvRcgF?cluster=devnet) | Active · Strike `$2,000` · Live Swap + Oracle Crank |
-| **Market #3 `SOL-LIVE-PYTH`** | [`AwJc9F5JwLKpzhbiokBWfBMwtam7Xuf1NjX18CScgBKc`](https://explorer.solana.com/address/AwJc9F5JwLKpzhbiokBWfBMwtam7Xuf1NjX18CScgBKc?cluster=devnet) | Resolved **YES** via live Pyth oracle proof |
-| **Pyth Settlement TX** | [`3kbSy36s...dexZ`](https://explorer.solana.com/tx/3kbSy36sSPfvCCZRPvCkWp2j4cs5ihkHQg3AynE7yL1eMLPfhSQ78ag7PCGNR9aDno9UpEKc5gXXjwxvXehPdexZ?cluster=devnet) | `27,156 CU` · slot `529,705,885` · Pyth SOL `$56.92` |
-| **Winning Payout TX** | [`3M6YdfpD...1KNp`](https://explorer.solana.com/tx/3M6YdfpDVh9drgeCs8P77Yc9we2RcfcKAWtmeCNsDAuNC33hi8irLAPY9Uxm69rsUCnfP8JnYccNHHUfN6CG1KNp?cluster=devnet) | `9,318 CU` · slot `529,705,892` |
-| **Live Keeper Crank Cycle** | [`M0`](https://explorer.solana.com/tx/3hVXqNcXBSVp6nm5psNuscM8MLMUbDsYrJLftnk9kekpMGvYUzoyH7CRZpWYeP4mKBL813eEcFX5WgQ7WLMi7P41?cluster=devnet) · [`M1`](https://explorer.solana.com/tx/5rKj7ZxHdWCb3aYtRbL6feEgB9Nhq9PRzc2mHfsTtk78wF6KH8RKRb2prFJ6APDjrtn8CVNg31rCbKwLGnM5T22V?cluster=devnet) · [`M2`](https://explorer.solana.com/tx/3oRgrncU7BENn61zuQ3PTUbap6jAc4cE1CzzG2KcJAPYksPywaPCD9iNCAgZjeVBYsTDy949d5izDREPsZVHu596?cluster=devnet) | `14,154` / `10,668` / `6,659 CU` |
-| **Live Web Terminal** | [`kobflish1.github.io/pulse-pm`](https://kobflish1.github.io/pulse-pm/) | GitHub Pages · Desktop & Mobile verified |
-| **Solana Actions Edge** | [`pulsepm-actions.pulsepm-actions.workers.dev/actions.json`](https://pulsepm-actions.pulsepm-actions.workers.dev/actions.json) | Live HTTPS `v2.2.1` · `HTTP 200` / `413` verified |
-
----
-
-## Repository Layout
-
-| Path | Contents |
-|---|---|
-| `program/` | Pure-native Solana Rust SBF program (`solana-program 2.2.1`, `borsh 1.5.5`), 32 tests & exploit proofs |
-| `sdk/` | `@pulsepm/sdk` — zero-Buffer Borsh codecs, PDA derivation, all 17 instruction builders & math parity |
-| `actions/` | `@pulsepm/actions` — Solana Actions `v2.2.1` edge worker (`wrangler.toml`, `16 KB` DoS cap, 9 tests) |
-| `keeper/` | `@pulsepm/keeper` — 5-duty permissionless keeper CLI (crank, settle, partial/full liq, ADL, sweep) |
-| `app/` | React / Vite / Tailwind / ECharts editorial trading terminal with Solflare, Phantom & Guest Burner |
-| `PROTOCOL_SPEC.md` | Wire layouts (`905 B`), 17 instruction specs, Gaussian math & Pyth settlement specification |
-| `SECURITY_AUDIT.md` | Full adversarial security audit closure matrix (`10 P0`, `9 P1`, `4 P2` + regression proofs) |
-
----
-
 <details>
-<summary><strong>Technical Verification Appendix — Exact Math, Frozen SBF Binary, Compute Profile &amp; Audit Matrix</strong></summary>
+<summary>Artifact SHA-256 Digests</summary>
 
-### 1. Paradigm Dynamic Gaussian Invariant &amp; O(1) Sell Proof
-
-For active YES reserve $x$, NO reserve $y$, and active liquidity parameter $L > 0$, define $z = (y - x) / L$:
-
-$$f(x, y; L) = (y - x)\,\Phi(z) + L\,\phi(z) - y = 0, \qquad P_{\text{YES}} = \Phi(z), \qquad V(P) = L\,\phi(z)$$
-
-When a trader sells $\Delta_{\text{YES}}$ shares for $u$ USDC, $x' = x + \Delta_{\text{YES}} - u$ and $y' = y - u$, so $u$ cancels identically in $y' - x' = (y - x) - \Delta_{\text{YES}}$. Hence $z_{\text{new}}$ is computed in closed form with zero Newton iterations (`19,802 CU`).
-
-### 2. Quantitative LVR Benchmark (`cargo test test_04_lvr_benchmark_dynamic_vs_static_vs_cpmm`)
-
-200 deterministic GBM paths to expiry ($T = 7\text{d}$, 168 hourly steps, $\sigma = 80\%$, identical initial LP capital $V_0 = \$39,894.23$ at $P_0 = 0.50$):
-
-| Mechanism | Mean Cumulative LVR ($) | Mean LVR (% of $V_0$) | LVR Reduction by PulsePM |
-|---|---:|---:|---:|
-| **PulsePM Dynamic `pm-AMM`** | **$19,629.76** | **49.20%** | Baseline (Best) |
-| **Static `pm-AMM`** | $37,808.39 | 94.77% | **-48.08%** |
-| **Standard CPMM** (`x·y = k`) | $36,928.98 | 92.57% | **-46.84%** |
-
-### 3. Frozen Audited SBF Binary &amp; 17-Instruction Agave `4.4.2` Compute Profile
-
-- **Binary**: `program/target/deploy/pulse_pm.so` — **`297,096` bytes** (`290.1 KB`, strictly `≤ 327,680 B`)
-- **SHA-256**: `aef3dfa4556a14796823c45aad92a3ea76c7b8d1e1ccaeddc342e664c22bd753` (frozen; unmodified across UI upgrade)
-- **Feature Gate**: `default = ["devnet-faucet"]` (`--no-default-features` gates faucet Tag 1 cleanly for mainnet safety)
-- **ProtocolConfig PDA (`105 B · PPMCFG02`)**: `6uyrbajk4LGx3TcAJJ72e5rooQmLGLMmRX3q7Q3fEsdj`
-- **Test Counts**: `32/32` Rust · `47/47` SDK offline (`48/48` online) · `9/9` Actions · `9/9` Keeper (`97/97` offline / `98/98` online total)
-
-| Instruction (Tags `0..16`) | Verified Agave 4.4.2 CU |
-|---|---:|
-| `InitConfig` / `SetProtocolPaused` (Tags `0, 16`) | `8,408` / `3,061` |
-| `CrankFundingAndOracle` (Tag `8`) | `9,098` |
-| `MintMergeCompleteSet` / `HarvestShelteredUsdc` (Tags `12, 13`) | `9,622` / `9,827` |
-| `ClaimSettled` / `RemoveLiquidity` / `AddLiquidity` (Tags `11, 5, 4`) | `12,735` / `14,264` / `18,723` |
-| `AdlDeleveragePerp` / `LiquidatePerp` (Tags `15, 9`) | `14,727` / `19,585` |
-| `SwapSpot` Sell (Tag `3` · `O(1)` closed-form) | `19,802` |
-| `OpenOrModifyPerp` / `ClosePerp` (Tags `6, 7`) | `22,710` / `14,860` |
-| `ResolveMarketPyth` (Tag `14`) | `27,007` |
-| `SwapSpot` Buy (Tag `3` · Warm Eq / Toxicity Double-Pass) | `38,130` / `52,558` |
-| `1+3` Atomic Onboarding Bundle | `45,737` |
-| **Max Across All 17 Single Instructions** | **`57,034`** (`≤ 68,000`) |
-
-### 4. Security &amp; Adversarial Regression Summary
-
-- Static hygiene across `program/src/`: `0` floats (`f32`/`f64`), `0` `unwrap`/`expect`, `0` `panic!`, `0` `unsafe`.
-- Gaussian fixed-point Q40 accuracy across 10,001 points in `[-5, 5]`: `max_phi_err = 5.005e-10`, `max_cdf_err = 4.999e-10`.
-- Dedicated negative exploit tests `test_23..test_32`: forgiven-funding theft blocked, pause/ADL/polarity-flip ping-pong blocked, split-floor LP dust theft blocked, unprivileged market creation blocked, OI-backing LP withdrawal floor enforced, 1s EWMA crank-spam subdivision invariance verified, resolved loser sweep zero global OI inflation, deep-tail `$100M` pool invariant `F <= 0`, historical Pyth VAA cherry-picking rejected via `prev_publish_time`, and ADL deadlock recovery verified. See [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md) for complete line anchors.
-- Full Devnet event logs (`24/24` local Agave SBF events + `8` live Devnet `Swap`/`Perp`/`Resolve` events across `29` confirmed Devnet transactions) and Cloudflare Workers edge version `7bea1017-beb4-4d91-8770-501a69827bf4`.
+| File | SHA-256 |
+| :--- | :--- |
+| `program/target/deploy/pulse_pm.so` | `aef3dfa4556a14796823c45aad92a3ea76c7b8d1e1ccaeddc342e664c22bd753` |
+| `deployed_devnet.json` | `feea149abe4873c9b9a35fd9b8291a5bc5e22e6e6367bf44db727dba7fd3bfe5` |
+| `app/src/data/verified_devnet_history.json` | `069998d413be25bfcda06df2946c5b4bda23016a1ae1adfbadbbbfa14b54ef77` |
+| Snapshot Digest | `60fc559194b7575f8512ab7e27bbb2de76435768d4abfad22d29035b6c43f35e` |
 
 </details>
 
+## Social Preview Card
+
+![PulsePM Open Graph preview card](docs/media/pulsepm_v7_og.png)
+
+## Media & Font Attributions
+
+- **Music (`Public Domain`):** `Frederic Chopin — Musopen (Public Domain, Wikimedia OTRS ticket 2008012110017088) — Nocturne in E-flat major, Op. 55, No. 2`
+- **Room Impulse Responses (`CC-BY-4.0`):** `Tim Luebeck, Johannes M. Arend, Christoph Poerschmann (TH Koeln), DOI:10.5281/zenodo.5031335 — CC-BY-4.0 (LSL+LSR stereo pair)`
+- **Foley (`CC0-1.0`):** `Kenney Vleugels (www.kenney.nl) — CC0-1.0 Public Domain`
+- **Fonts (`OFL-1.1`):** `Space Grotesk`, `DM Sans`, `IBM Plex Mono` (SIL Open Font License 1.1)
+
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT License — see [LICENSE](LICENSE) for full terms.

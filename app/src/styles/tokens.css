@@ -1,0 +1,198 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Local bundled OFL typefaces (W1_CARBON_VERMILION locked pairing) */
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/fonts/SpaceGrotesk-Variable.ttf') format('truetype');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  src: url('/fonts/DMSans-Variable.ttf') format('truetype');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  src: url('/fonts/DMSans-Italic-Variable.ttf') format('truetype');
+  font-weight: 300 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-SemiBold.ttf') format('truetype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --canvas: #0E0F10;
+  --surface: #191B1E;
+  --surface-alt: #24272C;
+  --rule: #30343B;
+  --ink: #F3F2EE;
+  --muted: #9EA2AA;
+  --accent-primary: #DE623D;
+  --accent-secondary: #5E9ED6;
+  --semantic-neutral: #A69086;
+  --radius-crisp: 2px;
+  --ease-detent: cubic-bezier(0.12, 0.88, 0.20, 1.00);
+}
+
+/* 4 crisp top-level @keyframes rules (brisk_mechanical_detent) */
+@keyframes pulse-meridian-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-needle-settle {
+  0% {
+    opacity: 0.35;
+    transform: translateX(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pulse-vault-bar {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes pulse-tick-confirm {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+html {
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-size: 15px;
+  scroll-behavior: smooth;
+  scroll-padding-top: 68px;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-x: clip;
+  margin: 0;
+}
+
+.tabular-nums-mono {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  word-spacing: -0.2em;
+}
+
+.mono-unit-tight {
+  word-spacing: -0.3em;
+}
+
+.tabular-nums-sans {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Architectural 1px continuous hairline grid wrapper (zero nested CSS borders) */
+.hairline-grid {
+  background-color: var(--rule);
+  gap: 1px;
+}
+
+.anim-reveal {
+  animation: pulse-meridian-reveal 280ms var(--ease-detent) both;
+}
+
+.anim-needle {
+  animation: pulse-needle-settle 220ms var(--ease-detent) both;
+}
+
+.anim-bar {
+  transform-origin: left center;
+  animation: pulse-vault-bar 360ms var(--ease-detent) both;
+}
+
+.anim-confirm {
+  animation: pulse-tick-confirm 180ms var(--ease-detent) both;
+}
+
+/* Clean scroll fade mask for the verified Devnet ledger (prevents abrupt card clipping) */
+.ledger-scroll-mask {
+  mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) var(--surface);
+}
+
+.ledger-scroll-mask::-webkit-scrollbar {
+  width: 5px;
+}
+
+.ledger-scroll-mask::-webkit-scrollbar-track {
+  background: var(--surface);
+}
+
+.ledger-scroll-mask::-webkit-scrollbar-thumb {
+  background: var(--rule);
+  border-radius: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
