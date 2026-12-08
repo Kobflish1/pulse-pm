@@ -2,7 +2,9 @@
 
 Unified Gaussian prediction markets and 5x perpetuals in native Solana Rust.
 
-![PulsePM launch poster](docs/media/pulsepm_v7_poster.webp)
+[**Watch Launch Film (1080p60)**](https://youtu.be/1y-cNCw63q4) · [**Live Devnet App**](https://kobflish1.github.io/pulse-pm/) · [**Solana Actions Worker**](https://pulsepm-actions.pulsepm-actions.workers.dev/actions.json)
+
+[![PulsePM launch poster — Watch Launch Film](docs/media/pulsepm_v7_poster.webp)](https://youtu.be/1y-cNCw63q4)
 
 > **Devnet Notice:** PulsePM is currently deployed exclusively on Solana Devnet using non-custodial Test-USDC (`$0.00` mainnet funds at risk; `mainnet_funds_at_risk_usd = 0`).
 
